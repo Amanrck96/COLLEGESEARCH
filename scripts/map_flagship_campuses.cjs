@@ -65,3 +65,4 @@ siteData.lastUpdated = new Date().toISOString();
 fs.writeFileSync(siteDataPath, JSON.stringify(siteData, null, 2), 'utf8');
 
 console.log(`\nUpdated ${updatedCount} flagship colleges in public/siteData.json`);
+

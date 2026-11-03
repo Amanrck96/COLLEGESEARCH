@@ -82,3 +82,4 @@ console.log('\nTop 10 Sample Colleges Needing Enhancement:');
 collegesNeedingEnhancement.slice(0, 10).forEach(c => {
   console.log(`- [ID ${c.id}] ${c.name} (${c.state}): genericImg=${c.isGenericImg}, placeholderShort=${c.isPlaceholderShort}`);
 });
+
