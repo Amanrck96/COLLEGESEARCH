@@ -53,7 +53,16 @@ const Home = () => {
   return (
     <div className="overflow-hidden">
       {/* Hero Section */}
-      <section className="hero-section text-center d-flex align-items-center justify-content-center">
+      <section
+        className="hero-section text-center d-flex align-items-center justify-content-center"
+        style={
+          siteData?.hero?.bgImage && siteData.hero.bgImage !== '/images/campuses/campus_iit_delhi.jpg'
+            ? {
+                backgroundImage: `linear-gradient(135deg, rgba(16, 44, 59, 0.85) 0%, rgba(16, 44, 59, 0.72) 100%), url('${siteData.hero.bgImage}')`,
+              }
+            : undefined
+        }
+      >
         <Container style={{ zIndex: 1, position: 'relative' }}>
           <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mb-2">
             {lang === 'hi' ? t('heroHeadline') : (siteData?.hero?.title || t('heroHeadline'))}
@@ -265,9 +274,11 @@ const Home = () => {
       {/* CTA Section */}
       <section className="py-5" style={{ background: 'var(--accent-light)', color: '#fff' }}>
         <Container className="text-center py-4">
-          <h2 className="fw-bold text-white mb-3">Confused About Your Career Path?</h2>
-          <p className="fs-5 mb-4">Explore curated streams, compare institutions, or connect with our counseling team.</p>
-          <Link to="/career" className="btn btn-accent-custom btn-lg shadow">Start Career Guidance Test</Link>
+          <h2 className="fw-bold text-white mb-3">{siteData?.cta?.title || 'Confused About Your Career Path?'}</h2>
+          <p className="fs-5 mb-4">{siteData?.cta?.subtitle || 'Explore curated streams, compare institutions, or connect with our counseling team.'}</p>
+          <Link to={siteData?.cta?.buttonLink || '/career'} className="btn btn-accent-custom btn-lg shadow">
+            {siteData?.cta?.buttonText || 'Start Career Guidance Test'}
+          </Link>
         </Container>
       </section>
     </div>

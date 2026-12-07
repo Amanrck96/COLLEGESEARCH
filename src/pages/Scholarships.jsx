@@ -1,149 +1,28 @@
-/* eslint-disable react-refresh/only-export-components */
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { Container, Row, Col, Card, Badge, Button, InputGroup, Form, Modal } from 'react-bootstrap';
 import { FaMoneyBillWave, FaGraduationCap, FaSearch, FaCheckCircle, FaExternalLinkAlt, FaCalendarAlt, FaShieldAlt } from 'react-icons/fa';
+import { SiteContext } from '../contexts/SiteContext';
+import { DEFAULT_SCHOLARSHIPS } from '../../api/_lib/cmsDefaults';
 
-export const NATIONAL_SCHOLARSHIPS = [
-  {
-    id: 'central-sector',
-    title: 'Central Sector Scheme of Scholarship (CSSS)',
-    provider: 'Ministry of Education, Government of India',
-    category: 'Merit-cum-Means',
-    target: 'College and University Students',
-    amount: '₹12,000/yr (UG) to ₹20,000/yr (PG)',
-    eligibility: 'Above 80th percentile in relevant stream in Class 12th Board exams. Family income under ₹4.5 LPA.',
-    deadline: 'October 31, 2026',
-    applicationMode: 'National Scholarship Portal (NSP)',
-    coursesCovered: 'All regular Degree courses in recognized Colleges/Universities',
-    documentsRequired: 'Income Certificate, 12th Marksheet, Aadhaar Card, Bank Passbook, College Admission Proof.',
-    link: 'https://scholarships.gov.in'
-  },
-  {
-    id: 'aicte-pragati',
-    title: 'AICTE Pragati Scholarship for Girl Students',
-    provider: 'All India Council for Technical Education (AICTE)',
-    category: 'Girl Students',
-    target: 'Female Students in Technical Education',
-    amount: '₹50,000 per annum (Tuition & Living Support)',
-    eligibility: 'Female candidates admitted to 1st year B.Tech or Polytechnic Diploma in AICTE-approved institutions. Max 2 girls per family, family income < ₹8 LPA.',
-    deadline: 'December 15, 2026',
-    applicationMode: 'AICTE / National Scholarship Portal',
-    coursesCovered: 'B.Tech / B.E. / B.Pharm / Architecture / Diploma',
-    documentsRequired: '10th/12th Marksheet, AICTE Admission Allotment Letter, Annual Income Affidavit, Bank Details.',
-    link: 'https://www.aicte-india.org/schemes/students-development-schemes/pragati'
-  },
-  {
-    id: 'reliance-foundation',
-    title: 'Reliance Foundation Undergraduate Scholarship',
-    provider: 'Reliance Foundation',
-    category: 'Merit-cum-Means',
-    target: 'First Year Undergraduate Students',
-    amount: 'Up to ₹2,00,000 over course duration',
-    eligibility: 'First-year UG student with minimum 60% in 12th standard. Household income < ₹15 LPA (preference < ₹2.5 LPA). Online aptitude test required.',
-    deadline: 'October 15, 2026',
-    applicationMode: 'Online via Reliance Foundation Portal',
-    coursesCovered: 'Any stream (Engineering, Sciences, Commerce, Arts, Law)',
-    documentsRequired: '12th Marksheet, Bonafide College Certificate, Family Income Proof, Aptitude Test Score.',
-    link: 'https://www.reliancefoundation.org'
-  },
-  {
-    id: 'tata-trusts-medical',
-    title: 'Tata Trusts Medical and Healthcare Scholarship',
-    provider: 'Tata Trusts',
-    category: 'Medical',
-    target: 'MBBS, BDS, and PG Healthcare Students',
-    amount: '30% to 80% Tuition Fee Waiver',
-    eligibility: 'Students pursuing undergraduate or postgraduate studies in Medical Sciences in recognized Indian colleges. Minimum 60% in previous qualifying academic year.',
-    deadline: 'November 20, 2026',
-    applicationMode: 'Tata Trusts Online Application Portal',
-    coursesCovered: 'MBBS, BDS, MD, MS, M.Ch, Nursing, Physiotherapy',
-    documentsRequired: 'Semester Marksheets, College Fee Receipts, Family Income Tax Returns, ID Proof.',
-    link: 'https://www.tatatrusts.org'
-  },
-  {
-    id: 'hdfc-badhte-kadam',
-    title: 'HDFC Bank Badhte Kadam Scholarship',
-    provider: 'HDFC Bank Parivartan',
-    category: 'Need-Based',
-    target: 'Crisis-Affected & Economically Weaker Students',
-    amount: '₹30,000 to ₹1,00,000 per annum',
-    eligibility: 'Students in Class 11, 12, UG, or Professional courses whose families have suffered loss of primary breadwinner or earn < ₹6 LPA.',
-    deadline: 'September 30, 2026',
-    applicationMode: 'Buddy4Study / HDFC Portal',
-    coursesCovered: 'General Degree, B.Tech, MBBS, Nursing, Law',
-    documentsRequired: 'Current Year Fee Receipt, Crisis Document / Income Certificate, Previous Year Marksheet.',
-    link: 'https://www.buddy4study.com/page/hdfc-bank-parivartan-badhte-kadam-scholarship'
-  },
-  {
-    id: 'kotak-kanya',
-    title: 'Kotak Kanya Scholarship for Meritorious Girls',
-    provider: 'Kotak Education Foundation',
-    category: 'Girl Students',
-    target: 'Female Students in Professional Education',
-    amount: '₹1,50,000 per year until course completion',
-    eligibility: 'Meritorious girl students admitted to first-year professional graduation (Engineering, MBBS, Architecture, Design, Integrated Law). 85%+ in Class 12. Income < ₹6 LPA.',
-    deadline: 'September 30, 2026',
-    applicationMode: 'Kotak Education Portal',
-    coursesCovered: 'B.Tech, MBBS, B.Arch, BA-LLB, B.Des',
-    documentsRequired: 'Class 12 Marksheet, Entrance Exam Scorecard, Admission Proof, Income Certificate.',
-    link: 'https://kotak.education'
-  },
-  {
-    id: 'ongc-scholarship',
-    title: 'ONGC Foundation Scholarship for SC/ST/OBC/EWS',
-    provider: 'Oil and Natural Gas Corporation (ONGC)',
-    category: 'Engineering',
-    target: 'First Year Engineering & Medical Students',
-    amount: '₹48,000 per year (₹4,000/month)',
-    eligibility: 'First-year Engineering, MBBS, Geology, or MBA student. Minimum 60% marks in 12th standard. Gross family income < ₹4.5 LPA.',
-    deadline: 'October 31, 2026',
-    applicationMode: 'ONGC Scholar Portal',
-    coursesCovered: 'B.Tech / B.E. (Mechanical, Petroleum, Electrical, CSE), MBBS, MBA',
-    documentsRequired: 'Caste Certificate, Income Certificate, College Enrollment Certificate, 12th Marksheet.',
-    link: 'https://ongcscholar.org'
-  },
-  {
-    id: 'inspire-she',
-    title: 'INSPIRE Scholarship for Higher Education (SHE)',
-    provider: 'Department of Science and Technology (DST)',
-    category: 'Science',
-    target: 'Pure & Basic Science Students',
-    amount: '₹80,000 per annum (₹60,000 cash + ₹20,000 mentorship)',
-    eligibility: 'Top 1% in Class 12 Board Exams or rank in top 10,000 of JEE/NEET, pursuing B.Sc / B.S. / Integrated M.Sc in Natural & Basic Sciences.',
-    deadline: 'November 15, 2026',
-    applicationMode: 'DST Online Portal',
-    coursesCovered: 'B.Sc (Hons), Integrated M.Sc (Physics, Chemistry, Maths, Biology, Geology)',
-    documentsRequired: 'Eligibility Note / Board Rank Certificate, Endorsement from College Principal, Fee Receipt.',
-    link: 'https://online-inspire.gov.in'
-  },
-  {
-    id: 'vidyasaarathi-corporate',
-    title: 'Vidyasaarathi Multi-Corporate Scholarship Scheme',
-    provider: 'NSDL e-Governance Infrastructure',
-    category: 'Corporate',
-    target: 'Undergraduate, Technical & Diploma Pursuing Students',
-    amount: '₹20,000 to ₹75,000 per annum',
-    eligibility: 'Students pursuing ITI, Diploma, B.Tech, B.Com, B.Sc. Sponsored by ACC, JSW, Tata, TransUnion. Minimum 60% aggregate. Family income < ₹5 LPA.',
-    deadline: 'Rolling Admissions throughout 2026',
-    applicationMode: 'Vidyasaarathi Portal',
-    coursesCovered: 'Engineering, Diploma, Commerce, Arts, Sciences',
-    documentsRequired: 'Domicile Certificate, College Identity Card, Current Semester Fee Receipt, Bank Details.',
-    link: 'https://www.vidyasaarathi.co.in'
-  }
-];
+export const NATIONAL_SCHOLARSHIPS = DEFAULT_SCHOLARSHIPS;
 
 const Scholarships = () => {
+  const { siteData } = useContext(SiteContext);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedScholarship, setSelectedScholarship] = useState(null);
 
-  const categories = ['All', 'Merit-cum-Means', 'Girl Students', 'Need-Based', 'Engineering', 'Medical', 'Science', 'Corporate'];
+  const scholarshipsList = Array.isArray(siteData?.scholarships) && siteData.scholarships.length > 0
+    ? siteData.scholarships
+    : DEFAULT_SCHOLARSHIPS;
 
-  const filtered = NATIONAL_SCHOLARSHIPS.filter(s => {
-    const matchesCat = selectedCategory === 'All' || s.category.toLowerCase() === selectedCategory.toLowerCase();
-    const matchesSearch = s.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          s.provider.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          s.target.toLowerCase().includes(searchTerm.toLowerCase());
+  const categories = ['All', ...Array.from(new Set(scholarshipsList.map((s) => s.category).filter(Boolean)))];
+
+  const filtered = scholarshipsList.filter((s) => {
+    const matchesCat = selectedCategory === 'All' || (s.category || '').toLowerCase() === selectedCategory.toLowerCase();
+    const matchesSearch = (s.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (s.provider || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (s.target || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesCat && matchesSearch;
   });
 
@@ -221,7 +100,7 @@ const Scholarships = () => {
                   </div>
 
                   <div className="small text-secondary mb-4 flex-grow-1">
-                    <strong>Eligibility:</strong> {s.eligibility.substring(0, 95)}...
+                    <strong>Eligibility:</strong> {(s.eligibility || '').substring(0, 95)}...
                   </div>
 
                   <div className="d-flex gap-2 mt-auto">

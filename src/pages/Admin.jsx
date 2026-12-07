@@ -12,11 +12,12 @@ import LeadsTab from '../components/admin/LeadsTab';
 import StudentsTab from '../components/admin/StudentsTab';
 import CollegesTab from '../components/admin/CollegesTab';
 import ExcelSyncTab from '../components/admin/ExcelSyncTab';
+import ContentCmsTab from '../components/admin/ContentCmsTab';
 import { ReviewsModerationTab, ExamsManagerTab, SystemSettingsTab } from '../components/admin/ReviewsExamsTab';
 
 const Admin = () => {
   const { currentUser, authLoading, handleLogin, handleLogout, hasRole } = useContext(AuthContext);
-  const { systemStats, refreshStats, buildFetchOpts } = useContext(CollegeContext);
+  const { systemStats, refreshStats, buildFetchOpts, uploadImage } = useContext(CollegeContext);
   const { refreshSiteConfig } = useContext(SiteContext);
   const { showToast } = useToast();
 
@@ -166,6 +167,7 @@ const Admin = () => {
                 { id: 'excel', label: '📁 Excel & Auto Sync' },
                 { id: 'reviews', label: `⭐ Reviews (${systemStats.reviewsPending ?? 0})` },
                 { id: 'exams', label: `📝 Exams (${systemStats.totalExams ?? 0})` },
+                { id: 'cms', label: '🗞️ News & Scholarships' },
                 { id: 'logs', label: '📜 Audit Logs' },
                 { id: 'settings', label: '⚙️ Settings & Staff' },
               ].map((t) => (
@@ -197,6 +199,7 @@ const Admin = () => {
             <StudentsTab
               buildFetchOpts={buildFetchOpts}
               canEdit={hasRole('OPERATOR')}
+              canDelete={hasRole('ADMIN')}
               showToast={showToast}
               onMutated={refreshAllAdminData}
             />
@@ -248,6 +251,17 @@ const Admin = () => {
             />
           )}
 
+          {activeTab === 'cms' && (
+            <ContentCmsTab
+              buildFetchOpts={buildFetchOpts}
+              canEdit={hasRole('ADMIN')}
+              showToast={showToast}
+              stats={systemStats}
+              uploadImage={uploadImage}
+              onSaved={() => { refreshAllAdminData(); refreshSiteConfig(); }}
+            />
+          )}
+
           {activeTab === 'logs' && (
             <Card className="border-0 shadow-sm p-4">
               <div className="d-flex justify-content-between align-items-center mb-3">
@@ -280,9 +294,11 @@ const Admin = () => {
               buildFetchOpts={buildFetchOpts}
               isSuperAdmin={hasRole('SUPERADMIN')}
               isAdmin={hasRole('ADMIN')}
+              currentUser={currentUser}
+              uploadImage={uploadImage}
               showToast={showToast}
               stats={systemStats}
-              onSaved={() => { refreshStats(); refreshSiteConfig(); }}
+              onSaved={() => { refreshAllAdminData(); refreshSiteConfig(); }}
             />
           )}
         </Col>

@@ -735,7 +735,7 @@ export default async function handler(req, res) {
       const actor = requireRole(req, res, 'OPERATOR');
       if (!actor) return;
 
-      const { id, status, adminNotes } = body;
+      const { id, status, adminNotes, name, phone, targetCourse, preferredState } = body;
       if (!id) return res.status(400).json({ error: 'Student id is required.' });
 
       const validStatuses = ['Active', 'Contacted', 'Priority', 'Inactive'];
@@ -747,9 +747,21 @@ export default async function handler(req, res) {
         `UPDATE students SET
           status = COALESCE($1, status),
           admin_notes = COALESCE($2, admin_notes),
+          name = COALESCE($3, name),
+          phone = COALESCE($4, phone),
+          target_course = COALESCE($5, target_course),
+          preferred_state = COALESCE($6, preferred_state),
           updated_at = NOW()
-         WHERE id = $3 RETURNING *`,
-        [status ?? null, adminNotes ?? null, Number(id)]
+         WHERE id = $7 RETURNING *`,
+        [
+          status ?? null,
+          adminNotes ?? null,
+          name !== undefined && String(name).trim() ? String(name).trim() : null,
+          phone !== undefined ? normalizePhone(phone) : null,
+          targetCourse !== undefined ? String(targetCourse).trim() : null,
+          preferredState !== undefined ? String(preferredState).trim() : null,
+          Number(id),
+        ]
       );
       if (!rows[0]) return res.status(404).json({ error: 'Student not found.' });
 
@@ -759,6 +771,23 @@ export default async function handler(req, res) {
         `${rows[0].student_code}: Status=${rows[0].status}`
       );
       return res.status(200).json({ success: true, student: serializeStudent(rows[0]) });
+    }
+
+    if (req.method === 'DELETE' && action === 'admin-delete') {
+      const actor = requireRole(req, res, 'ADMIN');
+      if (!actor) return;
+      const sid = parseInt(req.query?.id || body.id, 10);
+      if (Number.isNaN(sid)) return res.status(400).json({ error: 'Valid student id is required.' });
+
+      await query(`UPDATE leads SET student_id = NULL WHERE student_id = $1`, [sid]);
+      await query(`DELETE FROM student_activities WHERE student_id = $1`, [sid]);
+      await query(`DELETE FROM student_saved_colleges WHERE student_id = $1`, [sid]);
+      const { rows } = await query(`DELETE FROM students WHERE id = $1 RETURNING student_code, name`, [sid]);
+      if (!rows[0]) return res.status(404).json({ error: 'Student not found.' });
+
+      await refreshSiteStatsSnapshot();
+      await recordAuditLog(actor, 'Delete Student', `Deleted student ${rows[0].student_code} (${rows[0].name})`);
+      return res.status(200).json({ success: true });
     }
 
     return res.status(400).json({ error: `Unsupported method or action (${req.method} ${action})` });

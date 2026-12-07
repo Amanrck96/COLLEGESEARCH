@@ -1,4 +1,9 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SCHOLARSHIPS,
+  DEFAULT_ARTICLES,
+} from '../../api/_lib/cmsDefaults';
 
 export const SiteContext = createContext();
 
@@ -13,40 +18,11 @@ const HEADER_MENU_CONFIG = {
   onlineTabs: ['Technology', 'Data Science', 'Management', 'Finance', 'Creativity & Design', 'Emerging Technologies', 'Engineering-Non CS', 'Healthcare', 'Energy And Environment', 'Social Sciences', 'Personal Development', 'Degree Programs'],
 };
 
-const FOOTER_MENU_CONFIG = {
-  description: 'Your ultimate student-friendly platform for exploring top colleges, trending courses, exams info, and verified reviews directly synced with our live catalog.',
-  social: { facebook: '#!', twitter: '#!', instagram: '#!', linkedin: '#!' },
-  quickLinks: [
-    { id: 1, title: 'About Us', url: '/about' },
-    { id: 2, title: 'All Colleges', url: '/colleges' },
-    { id: 3, title: 'Latest Exams', url: '/exams' },
-    { id: 4, title: 'Rankings 2026', url: '/rankings' },
-    { id: 5, title: 'Compare Colleges', url: '/compare' },
-    { id: 6, title: 'Contact Us', url: '/contact' },
-  ],
-  popularCategories: [
-    { id: 1, title: 'Engineering (B.Tech)', url: '/colleges?course=Engineering' },
-    { id: 2, title: 'Medical (MBBS)', url: '/colleges?course=Medical' },
-    { id: 3, title: 'Management (MBA)', url: '/colleges?course=Management' },
-    { id: 4, title: 'Law (LLB)', url: '/colleges?course=Law' },
-    { id: 5, title: 'Design & Architecture', url: '/colleges?course=Design' },
-    { id: 6, title: 'Computer Applications', url: '/colleges?course=Computer' },
-  ],
-  contactInfo: {
-    address: '123 Knowledge Tower, Edu City, Bengaluru 560001',
-    phone: '+91 1800-456-7890',
-    email: 'support@thecollegecompass.com',
-  },
-};
-
 export const SiteProvider = ({ children }) => {
   const [siteConfig, setSiteConfig] = useState({
-    heroTitle: 'Find Colleges, Courses & Exams that are Best for You',
-    heroSubtitle: 'Explore verified college rankings, authentic student reviews, structured courses, and reliable fee data.',
-    footerDescription: FOOTER_MENU_CONFIG.description,
-    contactEmail: FOOTER_MENU_CONFIG.contactInfo.email,
-    contactPhone: FOOTER_MENU_CONFIG.contactInfo.phone,
-    contactAddress: FOOTER_MENU_CONFIG.contactInfo.address,
+    ...DEFAULT_SITE_SETTINGS,
+    scholarships: DEFAULT_SCHOLARSHIPS,
+    articles: DEFAULT_ARTICLES,
   });
 
   const loadSiteConfig = useCallback(async () => {
@@ -76,17 +52,45 @@ export const SiteProvider = ({ children }) => {
 
   const siteData = {
     header: HEADER_MENU_CONFIG,
+    brand: {
+      primary: siteConfig.brandPrimary || DEFAULT_SITE_SETTINGS.brandPrimary,
+      accent: siteConfig.brandAccent || DEFAULT_SITE_SETTINGS.brandAccent,
+    },
+    announcement: {
+      show: Boolean(siteConfig.showAnnouncement),
+      text: siteConfig.announcementText || '',
+      link: siteConfig.announcementLink || '/admissions',
+    },
     hero: {
       title: siteConfig.heroTitle,
       subtitle: siteConfig.heroSubtitle,
+      bgImage: siteConfig.heroBgImage || DEFAULT_SITE_SETTINGS.heroBgImage,
     },
+    cta: {
+      title: siteConfig.ctaTitle || DEFAULT_SITE_SETTINGS.ctaTitle,
+      subtitle: siteConfig.ctaSubtitle || DEFAULT_SITE_SETTINGS.ctaSubtitle,
+      buttonText: siteConfig.ctaButtonText || DEFAULT_SITE_SETTINGS.ctaButtonText,
+      buttonLink: siteConfig.ctaButtonLink || DEFAULT_SITE_SETTINGS.ctaButtonLink,
+    },
+    about: {
+      title: siteConfig.aboutTitle || DEFAULT_SITE_SETTINGS.aboutTitle,
+      description: siteConfig.aboutDescription || DEFAULT_SITE_SETTINGS.aboutDescription,
+      ctaTitle: siteConfig.aboutCtaTitle || DEFAULT_SITE_SETTINGS.aboutCtaTitle,
+      ctaSubtitle: siteConfig.aboutCtaSubtitle || DEFAULT_SITE_SETTINGS.aboutCtaSubtitle,
+    },
+    scholarships: Array.isArray(siteConfig.scholarships) ? siteConfig.scholarships : DEFAULT_SCHOLARSHIPS,
+    articles: Array.isArray(siteConfig.articles) ? siteConfig.articles : DEFAULT_ARTICLES,
     footer: {
-      ...FOOTER_MENU_CONFIG,
-      description: siteConfig.footerDescription || FOOTER_MENU_CONFIG.description,
+      description: siteConfig.footerDescription || DEFAULT_SITE_SETTINGS.footerDescription,
+      social: siteConfig.socialLinks || DEFAULT_SITE_SETTINGS.socialLinks,
+      quickLinks: Array.isArray(siteConfig.quickLinks) ? siteConfig.quickLinks : DEFAULT_SITE_SETTINGS.quickLinks,
+      popularCategories: Array.isArray(siteConfig.popularCategories)
+        ? siteConfig.popularCategories
+        : DEFAULT_SITE_SETTINGS.popularCategories,
       contactInfo: {
-        address: siteConfig.contactAddress || FOOTER_MENU_CONFIG.contactInfo.address,
-        phone: siteConfig.contactPhone || FOOTER_MENU_CONFIG.contactInfo.phone,
-        email: siteConfig.contactEmail || FOOTER_MENU_CONFIG.contactInfo.email,
+        address: siteConfig.contactAddress || DEFAULT_SITE_SETTINGS.contactAddress,
+        phone: siteConfig.contactPhone || DEFAULT_SITE_SETTINGS.contactPhone,
+        email: siteConfig.contactEmail || DEFAULT_SITE_SETTINGS.contactEmail,
       },
     },
   };

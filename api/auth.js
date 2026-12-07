@@ -108,28 +108,67 @@ export default async function handler(req, res) {
       return res.status(201).json({ user: rows[0] });
     }
 
-    // PUT /api/auth -> update staff password / role (SUPERADMIN)
+    // PUT /api/auth -> update staff password / role / name / active status (SUPERADMIN)
     if (req.method === 'PUT') {
       const actor = requireRole(req, res, 'SUPERADMIN');
       if (!actor) return;
 
-      const { userId, password, role, isActive } = req.body || {};
-      if (!userId) {
-        return res.status(400).json({ error: 'userId is required.' });
+      const { userId, password, role, isActive, name } = req.body || {};
+      const uid = Number(userId);
+      if (!uid || Number.isNaN(uid)) {
+        return res.status(400).json({ error: 'Valid userId is required.' });
+      }
+      if (uid === actor.id && isActive === false) {
+        return res.status(400).json({ error: 'You cannot disable your own active SuperAdmin session.' });
+      }
+      if (role) {
+        const allowedRoles = ['SUPERADMIN', 'ADMIN', 'OPERATOR', 'VIEWER'];
+        if (!allowedRoles.includes(String(role).toUpperCase())) {
+          return res.status(400).json({ error: 'Invalid role specified.' });
+        }
       }
 
       if (password && String(password).length >= 6) {
         const hash = await bcrypt.hash(String(password), 10);
-        await query(`UPDATE admin_users SET password_hash = $1 WHERE id = $2`, [hash, Number(userId)]);
+        await query(`UPDATE admin_users SET password_hash = $1 WHERE id = $2`, [hash, uid]);
+      }
+      if (name && String(name).trim()) {
+        await query(`UPDATE admin_users SET name = $1 WHERE id = $2`, [String(name).trim(), uid]);
       }
       if (role) {
-        await query(`UPDATE admin_users SET role = $1 WHERE id = $2`, [String(role).toUpperCase(), Number(userId)]);
+        await query(`UPDATE admin_users SET role = $1 WHERE id = $2`, [String(role).toUpperCase(), uid]);
       }
       if (typeof isActive === 'boolean') {
-        await query(`UPDATE admin_users SET is_active = $1 WHERE id = $2`, [isActive, Number(userId)]);
+        await query(`UPDATE admin_users SET is_active = $1 WHERE id = $2`, [isActive, uid]);
       }
 
-      await recordAuditLog(actor, 'Update Staff User', `Updated staff user ID ${userId}`);
+      const { rows } = await query(
+        `SELECT id, email, name, role, is_active, created_at, last_login_at FROM admin_users WHERE id = $1`,
+        [uid]
+      );
+      if (!rows[0]) return res.status(404).json({ error: 'Staff user not found.' });
+
+      await recordAuditLog(actor, 'Update Staff User', `Updated staff user ${rows[0].email} (${rows[0].role}, active=${rows[0].is_active})`);
+      return res.status(200).json({ success: true, user: rows[0] });
+    }
+
+    // DELETE /api/auth?userId=... -> SUPERADMIN deletes a staff user
+    if (req.method === 'DELETE') {
+      const actor = requireRole(req, res, 'SUPERADMIN');
+      if (!actor) return;
+      const uid = Number(req.query?.userId || req.body?.userId);
+      if (!uid || Number.isNaN(uid)) {
+        return res.status(400).json({ error: 'Valid userId is required.' });
+      }
+      if (uid === actor.id) {
+        return res.status(400).json({ error: 'You cannot delete your own SuperAdmin account.' });
+      }
+      const { rows } = await query(
+        `DELETE FROM admin_users WHERE id = $1 RETURNING email, role`,
+        [uid]
+      );
+      if (!rows[0]) return res.status(404).json({ error: 'Staff user not found.' });
+      await recordAuditLog(actor, 'Delete Staff User', `Deleted staff ${rows[0].email} (${rows[0].role})`);
       return res.status(200).json({ success: true });
     }
 

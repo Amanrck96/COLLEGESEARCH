@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Form, Table, Button, Badge, InputGroup, Spinner, Modal, Row, Col } from 'react-bootstrap';
-import { FaSearch, FaFileExcel, FaEdit, FaTrash, FaSyncAlt } from 'react-icons/fa';
+import { FaSearch, FaFileExcel, FaEdit, FaTrash, FaSyncAlt, FaPlus } from 'react-icons/fa';
 import * as XLSX from 'xlsx';
 
 const LEAD_STATUSES = ['New', 'Contacted', 'Interested', 'Closed'];
@@ -21,6 +21,34 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
 
   const [editingLead, setEditingLead] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newLead, setNewLead] = useState({ name: '', phone: '', email: '', college: '', course: '', status: 'New', assignedTo: '', notes: '', sourcePage: 'Admin Manual' });
+
+  const handleCreateLead = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch(
+        '/api/leads',
+        buildFetchOpts({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newLead),
+        })
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not add lead');
+      setShowAddModal(false);
+      setNewLead({ name: '', phone: '', email: '', college: '', course: '', status: 'New', assignedTo: '', notes: '', sourcePage: 'Admin Manual' });
+      await loadLeads();
+      onMutated?.();
+      showToast('Lead added to CRM!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const loadLeads = useCallback(async () => {
     setLoading(true);
@@ -119,7 +147,12 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
           <h5 className="fw-bold text-primary mb-1">Leads & Inquiries CRM</h5>
           <span className="text-muted small">Every Contact, Callback Request, and Apply Inquiry submitted anywhere on the website appears here instantly.</span>
         </div>
-        <div className="d-flex gap-2">
+        <div className="d-flex gap-2 flex-wrap">
+          {canEdit && (
+            <Button size="sm" variant="primary" className="rounded-pill px-3" onClick={() => setShowAddModal(true)}>
+              <FaPlus className="me-1" /> Add Lead
+            </Button>
+          )}
           <Button size="sm" variant="outline-secondary" className="rounded-pill px-3" onClick={loadLeads}>
             <FaSyncAlt className={loading ? 'fa-spin me-1' : 'me-1'} /> Refresh
           </Button>
@@ -135,7 +168,7 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
           <InputGroup size="sm">
             <InputGroup.Text className="bg-light"><FaSearch className="text-muted" /></InputGroup.Text>
             <Form.Control
-              placeholder="Search name, phone, email, college, course..."
+              placeholder="Search Student ID (STU-...), name, phone, email, college, notes..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -260,6 +293,29 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
             </Modal.Footer>
           </Form>
         )}
+      </Modal>
+
+      {/* Manual Add Lead Modal */}
+      <Modal show={showAddModal} onHide={() => setShowAddModal(false)} centered>
+        <Modal.Header closeButton><Modal.Title className="fw-bold text-primary">Add New Lead Manually</Modal.Title></Modal.Header>
+        <Form onSubmit={handleCreateLead}>
+          <Modal.Body>
+            <Row className="g-2">
+              <Col md={6}><Form.Label className="small fw-semibold">Name *</Form.Label><Form.Control required value={newLead.name} onChange={(e) => setNewLead((p) => ({ ...p, name: e.target.value }))} /></Col>
+              <Col md={6}><Form.Label className="small fw-semibold">Phone *</Form.Label><Form.Control required value={newLead.phone} onChange={(e) => setNewLead((p) => ({ ...p, phone: e.target.value }))} /></Col>
+              <Col md={6}><Form.Label className="small fw-semibold">Email</Form.Label><Form.Control type="email" value={newLead.email} onChange={(e) => setNewLead((p) => ({ ...p, email: e.target.value }))} /></Col>
+              <Col md={6}><Form.Label className="small fw-semibold">Status</Form.Label><Form.Select value={newLead.status} onChange={(e) => setNewLead((p) => ({ ...p, status: e.target.value }))}>{LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</Form.Select></Col>
+              <Col md={6}><Form.Label className="small fw-semibold">Target College</Form.Label><Form.Control value={newLead.college} onChange={(e) => setNewLead((p) => ({ ...p, college: e.target.value }))} /></Col>
+              <Col md={6}><Form.Label className="small fw-semibold">Course</Form.Label><Form.Control value={newLead.course} onChange={(e) => setNewLead((p) => ({ ...p, course: e.target.value }))} /></Col>
+              <Col md={12}><Form.Label className="small fw-semibold">Assigned Counselor</Form.Label><Form.Control value={newLead.assignedTo} onChange={(e) => setNewLead((p) => ({ ...p, assignedTo: e.target.value }))} /></Col>
+              <Col md={12}><Form.Label className="small fw-semibold">CRM Notes</Form.Label><Form.Control as="textarea" rows={2} value={newLead.notes} onChange={(e) => setNewLead((p) => ({ ...p, notes: e.target.value }))} /></Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" onClick={() => setShowAddModal(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Adding...' : 'Create Lead'}</Button>
+          </Modal.Footer>
+        </Form>
       </Modal>
     </Card>
   );

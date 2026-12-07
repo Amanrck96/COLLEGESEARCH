@@ -29,12 +29,22 @@ const Header = () => {
 
   return (
     <div className="custom-header-wrapper">
+      {siteData?.announcement?.show && siteData?.announcement?.text && (
+        <div
+          className="text-center py-1 px-3 small fw-semibold"
+          style={{ backgroundColor: '#f26822', color: '#fff', fontSize: '0.82rem' }}
+        >
+          <Link to={siteData.announcement.link || '/admissions'} className="text-white text-decoration-none">
+            {siteData.announcement.text} <span className="ms-1 text-decoration-underline">View</span>
+          </Link>
+        </div>
+      )}
       {/* Top Search Tier */}
       <div className="search-tier d-none d-lg-block">
         <Container fluid className="px-5 d-flex align-items-center">
           <Link to="/" className="text-white text-decoration-none fw-bold fs-4 me-5" style={{letterSpacing: '1px'}}>
-            <span style={{color: 'var(--white)'}}>thecollege</span>
-            <span style={{color: '#f26822'}}>compass</span>
+            <span style={{color: 'var(--white)'}}>{siteData?.brand?.primary || 'thecollege'}</span>
+            <span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
           </Link>
 
           <div className="flex-grow-1 ms-4 me-4">
@@ -87,7 +97,9 @@ const Header = () => {
       {/* Bottom Nav Tier with Mega Menus */}
       <Navbar expand="lg" variant="dark" className="custom-navbar position-relative">
         <Container fluid className="px-5 position-relative">
-          <Navbar.Brand as={Link} to="/" className="d-lg-none fw-bold text-white">thecollege<span style={{color: '#f26822'}}>compass</span></Navbar.Brand>
+          <Navbar.Brand as={Link} to="/" className="d-lg-none fw-bold text-white">
+            {siteData?.brand?.primary || 'thecollege'}<span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
+          </Navbar.Brand>
           <Navbar.Toggle aria-controls="main-navbar" className="border-0 shadow-none"/>
           <Navbar.Collapse id="main-navbar">
             <Nav className="me-auto align-items-lg-center">

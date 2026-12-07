@@ -1,6 +1,11 @@
 import { query, ensureSchema, getPool } from './_lib/db.js';
 import { verifyToken, requireRole, recordAuditLog } from './_lib/auth.js';
 import { isStorageConfigured } from './_lib/storage.js';
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SCHOLARSHIPS,
+  DEFAULT_ARTICLES,
+} from './_lib/cmsDefaults.js';
 
 export default async function handler(req, res) {
   try {
@@ -133,12 +138,36 @@ export default async function handler(req, res) {
         lastSyncStatus: lastSync?.status || null,
         storageConfigured: isAdmin ? isStorageConfigured() : undefined,
         siteConfig: {
-          heroTitle: settings.heroTitle || 'Find Colleges, Courses & Exams that are Best for You',
-          heroSubtitle: settings.heroSubtitle || 'Explore verified college rankings, authentic student reviews, structured courses, and reliable fee data.',
-          footerDescription: settings.footerDescription || '',
-          contactEmail: settings.contactEmail || 'support@thecollegecompass.com',
-          contactPhone: settings.contactPhone || '+91 1800-456-7890',
-          contactAddress: settings.contactAddress || '123 Knowledge Tower, Edu City, Bengaluru 560001',
+          ...DEFAULT_SITE_SETTINGS,
+          brandPrimary: settings.brandPrimary ?? DEFAULT_SITE_SETTINGS.brandPrimary,
+          brandAccent: settings.brandAccent ?? DEFAULT_SITE_SETTINGS.brandAccent,
+          showAnnouncement: Boolean(settings.showAnnouncement),
+          announcementText: settings.announcementText ?? DEFAULT_SITE_SETTINGS.announcementText,
+          announcementLink: settings.announcementLink ?? DEFAULT_SITE_SETTINGS.announcementLink,
+          heroTitle: settings.heroTitle || DEFAULT_SITE_SETTINGS.heroTitle,
+          heroSubtitle: settings.heroSubtitle || DEFAULT_SITE_SETTINGS.heroSubtitle,
+          heroBgImage: settings.heroBgImage || DEFAULT_SITE_SETTINGS.heroBgImage,
+          ctaTitle: settings.ctaTitle || DEFAULT_SITE_SETTINGS.ctaTitle,
+          ctaSubtitle: settings.ctaSubtitle || DEFAULT_SITE_SETTINGS.ctaSubtitle,
+          ctaButtonText: settings.ctaButtonText || DEFAULT_SITE_SETTINGS.ctaButtonText,
+          ctaButtonLink: settings.ctaButtonLink || DEFAULT_SITE_SETTINGS.ctaButtonLink,
+          footerDescription: settings.footerDescription || DEFAULT_SITE_SETTINGS.footerDescription,
+          contactEmail: settings.contactEmail || DEFAULT_SITE_SETTINGS.contactEmail,
+          contactPhone: settings.contactPhone || DEFAULT_SITE_SETTINGS.contactPhone,
+          contactAddress: settings.contactAddress || DEFAULT_SITE_SETTINGS.contactAddress,
+          socialLinks: settings.socialLinks && typeof settings.socialLinks === 'object'
+            ? { ...DEFAULT_SITE_SETTINGS.socialLinks, ...settings.socialLinks }
+            : DEFAULT_SITE_SETTINGS.socialLinks,
+          quickLinks: Array.isArray(settings.quickLinks) ? settings.quickLinks : DEFAULT_SITE_SETTINGS.quickLinks,
+          popularCategories: Array.isArray(settings.popularCategories)
+            ? settings.popularCategories
+            : DEFAULT_SITE_SETTINGS.popularCategories,
+          aboutTitle: settings.aboutTitle || DEFAULT_SITE_SETTINGS.aboutTitle,
+          aboutDescription: settings.aboutDescription || DEFAULT_SITE_SETTINGS.aboutDescription,
+          aboutCtaTitle: settings.aboutCtaTitle || DEFAULT_SITE_SETTINGS.aboutCtaTitle,
+          aboutCtaSubtitle: settings.aboutCtaSubtitle || DEFAULT_SITE_SETTINGS.aboutCtaSubtitle,
+          scholarships: Array.isArray(settings.scholarships) ? settings.scholarships : DEFAULT_SCHOLARSHIPS,
+          articles: Array.isArray(settings.articles) ? settings.articles : DEFAULT_ARTICLES,
         },
         settings: isAdmin ? settings : undefined,
       };
@@ -154,19 +183,56 @@ export default async function handler(req, res) {
       const body = req.body || {};
       const currentRes = await query(`SELECT value FROM site_stats WHERE key = 'settings'`);
       const current = currentRes.rows[0]?.value || {};
-      const merged = {
-        ...current,
-        ...(body.excelSyncUrl !== undefined ? { excelSyncUrl: String(body.excelSyncUrl).trim() } : {}),
-        ...(typeof body.deactivateMissingOnUrlSync === 'boolean'
-          ? { deactivateMissingOnUrlSync: body.deactivateMissingOnUrlSync }
-          : {}),
-        ...(body.heroTitle !== undefined ? { heroTitle: String(body.heroTitle) } : {}),
-        ...(body.heroSubtitle !== undefined ? { heroSubtitle: String(body.heroSubtitle) } : {}),
-        ...(body.footerDescription !== undefined ? { footerDescription: String(body.footerDescription) } : {}),
-        ...(body.contactEmail !== undefined ? { contactEmail: String(body.contactEmail) } : {}),
-        ...(body.contactPhone !== undefined ? { contactPhone: String(body.contactPhone) } : {}),
-        ...(body.contactAddress !== undefined ? { contactAddress: String(body.contactAddress) } : {}),
-      };
+      const stringFields = [
+        'excelSyncUrl', 'brandPrimary', 'brandAccent',
+        'announcementText', 'announcementLink',
+        'heroTitle', 'heroSubtitle', 'heroBgImage',
+        'ctaTitle', 'ctaSubtitle', 'ctaButtonText', 'ctaButtonLink',
+        'footerDescription', 'contactEmail', 'contactPhone', 'contactAddress',
+        'aboutTitle', 'aboutDescription', 'aboutCtaTitle', 'aboutCtaSubtitle',
+      ];
+      const merged = { ...current };
+      for (const k of stringFields) {
+        if (body[k] !== undefined) {
+          merged[k] = String(body[k]);
+        }
+      }
+      if (body.excelSyncUrl !== undefined) merged.excelSyncUrl = String(body.excelSyncUrl).trim();
+      if (typeof body.deactivateMissingOnUrlSync === 'boolean') {
+        merged.deactivateMissingOnUrlSync = body.deactivateMissingOnUrlSync;
+      }
+      if (typeof body.showAnnouncement === 'boolean') {
+        merged.showAnnouncement = body.showAnnouncement;
+      }
+      if (body.socialLinks && typeof body.socialLinks === 'object') {
+        merged.socialLinks = {
+          ...(current.socialLinks || DEFAULT_SITE_SETTINGS.socialLinks),
+          facebook: String(body.socialLinks.facebook ?? ''),
+          twitter: String(body.socialLinks.twitter ?? ''),
+          instagram: String(body.socialLinks.instagram ?? ''),
+          linkedin: String(body.socialLinks.linkedin ?? ''),
+        };
+      }
+      if (Array.isArray(body.quickLinks)) {
+        merged.quickLinks = body.quickLinks.map((item, idx) => ({
+          id: item.id || idx + 1,
+          title: String(item.title || '').trim(),
+          url: String(item.url || '/').trim(),
+        })).filter((x) => x.title);
+      }
+      if (Array.isArray(body.popularCategories)) {
+        merged.popularCategories = body.popularCategories.map((item, idx) => ({
+          id: item.id || idx + 1,
+          title: String(item.title || '').trim(),
+          url: String(item.url || '/colleges').trim(),
+        })).filter((x) => x.title);
+      }
+      if (Array.isArray(body.scholarships)) {
+        merged.scholarships = body.scholarships;
+      }
+      if (Array.isArray(body.articles)) {
+        merged.articles = body.articles;
+      }
 
       await query(
         `INSERT INTO site_stats (key, value, updated_at)
@@ -175,7 +241,7 @@ export default async function handler(req, res) {
         [JSON.stringify(merged)]
       );
 
-      await recordAuditLog(actor, 'Update Settings', 'Updated site configuration / Excel Sync URL');
+      await recordAuditLog(actor, 'Update Settings', 'Updated site configuration / CMS content');
       return res.status(200).json({ success: true, settings: merged });
     }
 

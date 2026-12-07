@@ -1,5 +1,5 @@
 import { query, refreshSiteStatsSnapshot } from './_lib/db.js';
-import { requireRole, recordAuditLog, verifyStudentToken, logStudentActivity } from './_lib/auth.js';
+import { verifyToken, requireRole, recordAuditLog, verifyStudentToken, logStudentActivity } from './_lib/auth.js';
 import { serializeLead } from './_lib/mappers.js';
 
 export default async function handler(req, res) {
@@ -23,12 +23,17 @@ export default async function handler(req, res) {
       }
 
       const loggedStudent = verifyStudentToken(req);
+      const adminActor = verifyToken(req);
+      const validStatuses = ['New', 'Contacted', 'Interested', 'Closed'];
+      const initialStatus = adminActor && validStatuses.includes(req.body?.status) ? req.body.status : 'New';
+      const initialAssigned = adminActor && req.body?.assignedTo ? String(req.body.assignedTo).trim() : '';
+      const initialNotes = adminActor && req.body?.notes ? String(req.body.notes).trim() : '';
       const resolvedCollege = String(college || collegeName || '').trim();
       const parsedCollegeId = collegeId ? parseInt(collegeId, 10) : null;
 
       const { rows } = await query(
-        `INSERT INTO leads (name, phone, email, college_id, college_name, course, message, source_page, status, student_id, student_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'New', $9, $10)
+        `INSERT INTO leads (name, phone, email, college_id, college_name, course, message, source_page, status, assigned_to, notes, student_id, student_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING *`,
         [
           String(name).trim(),
@@ -39,6 +44,9 @@ export default async function handler(req, res) {
           String(course).trim(),
           String(message).trim(),
           String(sourcePage).trim(),
+          initialStatus,
+          initialAssigned,
+          initialNotes,
           loggedStudent ? loggedStudent.id : null,
           loggedStudent ? loggedStudent.studentCode : '',
         ]
@@ -85,7 +93,7 @@ export default async function handler(req, res) {
         params.push(`%${String(q).trim()}%`);
         const idx = p++;
         conditions.push(
-          `(LOWER(name) LIKE LOWER($${idx}) OR LOWER(email) LIKE LOWER($${idx}) OR LOWER(phone) LIKE LOWER($${idx}) OR LOWER(college_name) LIKE LOWER($${idx}) OR LOWER(course) LIKE LOWER($${idx}))`
+          `(LOWER(name) LIKE LOWER($${idx}) OR LOWER(email) LIKE LOWER($${idx}) OR LOWER(phone) LIKE LOWER($${idx}) OR LOWER(college_name) LIKE LOWER($${idx}) OR LOWER(course) LIKE LOWER($${idx}) OR LOWER(student_code) LIKE LOWER($${idx}) OR LOWER(notes) LIKE LOWER($${idx}))`
         );
       }
 

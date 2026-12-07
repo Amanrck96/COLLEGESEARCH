@@ -40,17 +40,17 @@ const Footer = () => {
           <Col lg={4} md={6}>
             <div className="mb-4">
               <h3 className="fw-bold mb-3 d-flex align-items-center">
-                <span className="text-white">thecollege</span>
-                <span style={{ color: 'var(--accent-light)' }}>compass</span>
+                <span className="text-white">{siteData?.brand?.primary || 'thecollege'}</span>
+                <span style={{ color: 'var(--accent-light)' }}>{siteData?.brand?.accent || 'compass'}</span>
               </h3>
               <p style={{ color: 'rgba(255,255,255,0.7)', lineHeight: '1.8' }}>
                 {description}
               </p>
               <div className="d-flex gap-3 mt-4">
-                <a href={social.facebook} className="text-white fs-5"><FaFacebook /></a>
-                <a href={social.twitter} className="text-white fs-5"><FaTwitter /></a>
-                <a href={social.instagram} className="text-white fs-5"><FaInstagram /></a>
-                <a href={social.linkedin} className="text-white fs-5"><FaLinkedin /></a>
+                {social.facebook && <a href={social.facebook} target="_blank" rel="noopener noreferrer" className="text-white fs-5"><FaFacebook /></a>}
+                {social.twitter && <a href={social.twitter} target="_blank" rel="noopener noreferrer" className="text-white fs-5"><FaTwitter /></a>}
+                {social.instagram && <a href={social.instagram} target="_blank" rel="noopener noreferrer" className="text-white fs-5"><FaInstagram /></a>}
+                {social.linkedin && <a href={social.linkedin} target="_blank" rel="noopener noreferrer" className="text-white fs-5"><FaLinkedin /></a>}
               </div>
             </div>
           </Col>

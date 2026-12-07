@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Form, Table, Button, Badge, InputGroup, Spinner, Modal, Row, Col, Nav } from 'react-bootstrap';
-import { FaSearch, FaFileExcel, FaSyncAlt, FaEye, FaUserGraduate, FaClock } from 'react-icons/fa';
+import { FaSearch, FaFileExcel, FaSyncAlt, FaEye, FaUserGraduate, FaClock, FaTrash } from 'react-icons/fa';
 import * as XLSX from 'xlsx';
 
 const STATUS_BADGE = {
@@ -26,7 +26,7 @@ const ACTION_BADGE = {
   PROFILE_UPDATE: 'info',
 };
 
-const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
+const StudentsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
@@ -40,6 +40,7 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
   const [actionFilter, setActionFilter] = useState('ALL');
   const [adminStatus, setAdminStatus] = useState('Active');
   const [adminNotes, setAdminNotes] = useState('');
+  const [editProfile, setEditProfile] = useState({ name: '', phone: '', targetCourse: '', preferredState: '' });
   const [savingAdmin, setSavingAdmin] = useState(false);
 
   const loadStudents = useCallback(async () => {
@@ -78,6 +79,12 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
       setDetail(data);
       setAdminStatus(data.student.status || 'Active');
       setAdminNotes(data.student.adminNotes || '');
+      setEditProfile({
+        name: data.student.name || '',
+        phone: data.student.phone || '',
+        targetCourse: data.student.targetCourse || '',
+        preferredState: data.student.preferredState || '',
+      });
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -99,6 +106,7 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
             id: detail.student.id,
             status: adminStatus,
             adminNotes,
+            ...editProfile,
           }),
         })
       );
@@ -107,11 +115,27 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
       setDetail((prev) => ({ ...prev, student: data.student }));
       setStudents((prev) => prev.map((s) => (s.id === data.student.id ? { ...s, ...data.student } : s)));
       onMutated?.();
-      showToast('Student status & notes updated!', 'success');
+      showToast('Student profile, status & notes updated!', 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
       setSavingAdmin(false);
+    }
+  };
+
+  const handleDeleteStudent = async (studentObj) => {
+    if (!studentObj?.id) return;
+    if (!window.confirm(`Permanently delete student ${studentObj.studentCode} (${studentObj.name}) and their activity logs?`)) return;
+    try {
+      const res = await fetch(`/api/students?action=admin-delete&id=${studentObj.id}`, buildFetchOpts({ method: 'DELETE' }));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      setStudents((prev) => prev.filter((s) => s.id !== studentObj.id));
+      if (detail?.student?.id === studentObj.id) setDetail(null);
+      onMutated?.();
+      showToast(`Deleted student ${studentObj.studentCode}`, 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
     }
   };
 
@@ -291,15 +315,26 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
                   <td className="text-muted text-nowrap">
                     <FaClock className="me-1" />{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : '—'}
                   </td>
-                  <td className="text-end">
+                  <td className="text-end text-nowrap">
                     <Button
                       size="sm"
                       variant="outline-primary"
-                      className="rounded-pill px-3"
+                      className="rounded-pill px-3 me-1"
                       onClick={(e) => { e.stopPropagation(); openStudentProfile(s.id); }}
                     >
                       <FaEye className="me-1" /> Timeline
                     </Button>
+                    {canDelete && (
+                      <Button
+                        size="sm"
+                        variant="link"
+                        className="text-danger p-1"
+                        title="Delete Student"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteStudent(s); }}
+                      >
+                        <FaTrash />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))
@@ -348,6 +383,24 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
                           <FaFileExcel className="me-1" /> Export Excel
                         </Button>
                       </div>
+                      <Row className="g-2 mb-2">
+                        <Col sm={6}>
+                          <Form.Label className="mb-1 fw-semibold">Name</Form.Label>
+                          <Form.Control size="sm" value={editProfile.name} onChange={(e) => setEditProfile((p) => ({ ...p, name: e.target.value }))} disabled={!canEdit} />
+                        </Col>
+                        <Col sm={6}>
+                          <Form.Label className="mb-1 fw-semibold">Phone</Form.Label>
+                          <Form.Control size="sm" value={editProfile.phone} onChange={(e) => setEditProfile((p) => ({ ...p, phone: e.target.value }))} disabled={!canEdit} />
+                        </Col>
+                        <Col sm={6}>
+                          <Form.Label className="mb-1 fw-semibold">Target Course</Form.Label>
+                          <Form.Control size="sm" value={editProfile.targetCourse} onChange={(e) => setEditProfile((p) => ({ ...p, targetCourse: e.target.value }))} disabled={!canEdit} />
+                        </Col>
+                        <Col sm={6}>
+                          <Form.Label className="mb-1 fw-semibold">Preferred State</Form.Label>
+                          <Form.Control size="sm" value={editProfile.preferredState} onChange={(e) => setEditProfile((p) => ({ ...p, preferredState: e.target.value }))} disabled={!canEdit} />
+                        </Col>
+                      </Row>
                       <Form.Group className="mb-2">
                         <Form.Label className="mb-1 fw-semibold">Status</Form.Label>
                         <Form.Select size="sm" value={adminStatus} onChange={(e) => setAdminStatus(e.target.value)} disabled={!canEdit}>
@@ -371,7 +424,7 @@ const StudentsTab = ({ buildFetchOpts, canEdit, showToast, onMutated }) => {
                       </Form.Group>
                       {canEdit && (
                         <Button type="submit" size="sm" variant="primary" className="w-100" disabled={savingAdmin}>
-                          {savingAdmin ? 'Saving...' : 'Save Status & Notes'}
+                          {savingAdmin ? 'Saving...' : 'Save Student Changes'}
                         </Button>
                       )}
                     </Form>
