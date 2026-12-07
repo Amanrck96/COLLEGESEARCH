@@ -31,7 +31,7 @@ export default async function handler(req, res) {
       url: targetUrl,
       triggerType: 'CRON',
       deactivateMissing: Boolean(settings.deactivateMissingOnUrlSync),
-      actor: { name: 'Vercel Hourly Cron', role: 'CRON' },
+      actor: { name: 'Vercel Cron Sync', role: 'CRON' },
     });
 
     return res.status(200).json({ success: true, ...result });

@@ -17,7 +17,7 @@ All public listings, counters, reviews, exams, leads, and campus imagery are man
   - `/api/reviews` — Public reviews/corrections submission & Admin moderation
   - `/api/stats` — Live database counters (`totalColleges`, `totalLeads`, `reviewsPending`, `lastSyncTime`) & CRM settings
   - `/api/upload` — Direct campus image upload (file or URL) to Vercel Blob or Supabase Storage
-  - `/api/sync/excel` & `/api/cron/sync-sheets` — Manual `.xlsx` upload, on-demand URL sync, and hourly Vercel Cron sync
+  - `/api/sync/excel` & `/api/cron/sync-sheets` — Manual `.xlsx` upload, on-demand URL sync, and scheduled Vercel Cron sync
 - **Database (`/db/schema.sql`)**: PostgreSQL tables `colleges`, `college_images`, `exams`, `leads`, `reviews`, `site_stats`, `admin_users`, `audit_logs`, `sync_runs`.
 
 ---
@@ -42,7 +42,7 @@ All public listings, counters, reviews, exams, leads, and campus imagery are man
 4. Deploy on Vercel:
    - Connect your repository or run `vercel --prod`.
    - Set all environment variables above in **Vercel Project Settings -> Environment Variables**.
-   - `vercel.json` automatically configures the hourly cron job (`/api/cron/sync-sheets` on `0 * * * *`) and SPA + `/api` routing.
+   - `vercel.json` automatically configures the scheduled cron job (`/api/cron/sync-sheets` daily at `0 2 * * *` on Hobby; set `0 * * * *` on Pro for hourly) and SPA + `/api` routing.
 
 ---
 
@@ -76,10 +76,10 @@ Download a ready-to-use `.xlsx` template directly via **"Download Template (.xls
 3. Inspect the **Validation Preview** table to verify matching keys (`college_id` or `name + city`).
 4. Click **Import All Rows to Postgres**. New colleges are inserted, existing colleges are updated, and changed `image_url` photos are downloaded and stored cleanly.
 
-### Option 2: Automatic Google Sheet / Excel URL Sync (Hourly Cron + Sync Now)
+### Option 2: Automatic Google Sheet / Excel URL Sync (Scheduled Cron + Sync Now)
 1. In Google Sheets, click **File -> Share -> Publish to web** and publish as **Microsoft Excel (`.xlsx`)** or **CSV**, or use your sheet's `/export?format=xlsx` link.
 2. Paste the URL into **Automatic Google Sheet / Excel URL Sync** and click **Save URL**.
-3. Click **Sync Now** to run immediately (or let Vercel Cron run every hour automatically):
+3. Click **Sync Now** to run immediately (or let Vercel Cron run automatically on schedule; Pro plan supports `0 * * * *` hourly, Hobby runs daily `0 2 * * *` — or trigger `/api/cron/sync-sheets` hourly via an external scheduler with `Authorization: Bearer <CRON_SECRET>`):
    - **Image re-hosting**: If `image_url` changed since the last sync, the image is downloaded, validated (`image/*`, <= 10MB), uploaded to Vercel Blob / Supabase Storage, and saved in `college_images` + `colleges.image_url`. Unchanged URLs are skipped. If an image URL fails, the previous image is preserved and the failure is logged.
    - **Deactivation**: Setting `status = inactive` (or enabling *"Full catalog replace"* to deactivate rows removed from the sheet) marks colleges inactive without losing historical leads or audit records.
    - **Monitoring**: Every manual and cron run is recorded in **`sync_runs`** with `added`, `updated`, `deactivated`, `images_synced`, `failed`, and row-level errors.

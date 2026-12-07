@@ -275,13 +275,13 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
         </Alert>
       )}
 
-      {/* SECTION A: Automatic URL + Hourly Cron Sync */}
+      {/* SECTION A: Automatic URL + Scheduled Cron Sync */}
       <Card className="border-0 shadow-sm p-4">
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
             <h5 className="fw-bold text-primary mb-1"><FaLink className="me-2" />Automatic Google Sheet / Excel URL Sync</h5>
             <p className="text-muted small mb-0">
-              Configured URL is checked automatically every 1 hour by Vercel Cron (<code>/api/cron/sync-sheets</code>) or manually below. Changed <code>image_url</code> values are downloaded & hosted cleanly.
+              Configured URL is checked automatically by Vercel Cron (<code>/api/cron/sync-sheets</code>, daily on Hobby / hourly if upgraded to Pro) or anytime via <strong>Sync Now</strong>. Changed <code>image_url</code> values are downloaded &amp; hosted cleanly.
             </p>
           </div>
           <Button size="sm" variant="outline-primary" className="rounded-pill px-3" onClick={downloadTemplate}>
