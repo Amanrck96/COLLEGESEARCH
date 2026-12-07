@@ -21,7 +21,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: '32 NITs, 26 IIITs, 33 GFTIs & 1000+ Universities',
     syllabus: 'Physics, Chemistry, and Mathematics (Class 11 & 12).',
     exam_pattern: 'Section A: 20 MCQs, Section B: 10 Numerical Questions (attempt 5). 300 Marks.',
-    image_url: 'https://images.unsplash.com/photo-1571260899304-425070110ea8?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/campus_iit_delhi.jpg',
     website: 'https://jeemain.nta.nic.in',
   },
   {
@@ -39,7 +39,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: 'All 23 IITs, IISc, IIPE & IISERs',
     syllabus: 'Advanced analytical Physics, Chemistry, and Mathematics.',
     exam_pattern: 'Two compulsory papers with negative marking.',
-    image_url: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/iit_bombay_powai.jpg',
     website: 'https://jeeadv.ac.in',
   },
   {
@@ -57,7 +57,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: 'All AIIMS, JIPMER, Govt & Private Medical Colleges',
     syllabus: 'Physics, Chemistry & Biology (Botany + Zoology). 720 Marks.',
     exam_pattern: '180 MCQs (+4 / -1 marking).',
-    image_url: 'https://images.unsplash.com/photo-1530497610245-94d3c16cda28?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/campus_architecture_1.jpg',
     website: 'https://neet.nta.nic.in',
   },
   {
@@ -75,7 +75,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: 'All 21 IIMs, FMS, SPJIMR, MDI & 500+ B-Schools',
     syllabus: 'VARC, DILR, Quantitative Aptitude.',
     exam_pattern: '66 Questions across 3 timed 40-min sections.',
-    image_url: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/iim_bangalore.jpg',
     website: 'https://iimcat.ac.in',
   },
   {
@@ -93,7 +93,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: 'IITs, NITs, IISc & Top PSUs',
     syllabus: 'General Aptitude, Engineering Mathematics & Core Subject.',
     exam_pattern: '65 Questions for 100 Marks.',
-    image_url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/campus_nit_surathkal.jpg',
     website: 'https://gate.iitk.ac.in',
   },
   {
@@ -111,7 +111,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: '24 National Law Universities (NLUs)',
     syllabus: 'English, Current Affairs, Legal & Logical Reasoning, Quant.',
     exam_pattern: '120 Comprehension MCQs (+1 / -0.25).',
-    image_url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/campus_architecture_2.jpg',
     website: 'https://consortiumofnlus.ac.in',
   },
   {
@@ -129,7 +129,7 @@ const DEFAULT_EXAMS = [
     accepting_colleges_count: 'All 18 NIFT Campuses across India',
     syllabus: 'Creative Ability Test (CAT) & General Ability Test (GAT).',
     exam_pattern: 'Sketching/Design + Quantitative & Communication Ability.',
-    image_url: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&q=80&w=600',
+    image_url: '/images/campuses/campus_architecture_3.jpg',
     website: 'https://nift.ac.in',
   },
 ];

@@ -18,7 +18,7 @@ const Home = () => {
   const { featuredColleges, exams, systemStats, fetchCoursesCatalog, loading } = useContext(CollegeContext);
   const { siteData } = useContext(SiteContext);
   const { student, trackActivity } = useContext(StudentAuthContext);
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [trendingCourses, setTrendingCourses] = useState([]);
@@ -51,27 +51,27 @@ const Home = () => {
   };
 
   return (
-    <div>
+    <div className="overflow-hidden">
       {/* Hero Section */}
       <section className="hero-section text-center d-flex align-items-center justify-content-center">
         <Container style={{ zIndex: 1, position: 'relative' }}>
           <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mb-2">
-            {siteData?.hero?.title || 'Find Colleges, Courses & Exams that are Best for You'}
+            {lang === 'hi' ? t('heroHeadline') : (siteData?.hero?.title || t('heroHeadline'))}
           </motion.h1>
 
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15, duration: 0.6 }} className="fs-5 mb-4 text-white opacity-90 mx-auto" style={{ maxWidth: '800px', fontWeight: 400 }}>
-            {siteData?.hero?.subtitle}
+            {lang === 'hi' ? t('heroSubtitleText') : (siteData?.hero?.subtitle || t('heroSubtitleText'))}
           </motion.p>
 
           {/* Live DB Counters (never hardcoded) */}
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25, duration: 0.6 }} className="fs-6 mb-4 fw-medium" style={{ color: '#f8f9fa' }}>
-            {loading ? '...' : `${Number(systemStats.totalColleges || 0).toLocaleString()} Colleges`}
+            {loading ? '...' : `${Number(systemStats.totalColleges || 0).toLocaleString()} ${t('collegesLabel')}`}
             <span className="mx-2 text-warning">•</span>
-            {loading ? '...' : `${Number(systemStats.totalCourses || 0).toLocaleString()} Courses`}
+            {loading ? '...' : `${Number(systemStats.totalCourses || 0).toLocaleString()} ${t('coursesLabel')}`}
             <span className="mx-2 text-warning">•</span>
-            {loading ? '...' : `${Number(systemStats.totalReviewsCount || 0).toLocaleString()} Reviews`}
+            {loading ? '...' : `${Number(systemStats.totalReviewsCount || 0).toLocaleString()} ${t('reviewsLabel')}`}
             <span className="mx-2 text-warning">•</span>
-            {loading ? '...' : `${Number(systemStats.totalExams || exams.length || 0).toLocaleString()} Exams`}
+            {loading ? '...' : `${Number(systemStats.totalExams || exams.length || 0).toLocaleString()} ${t('examsLabel')}`}
           </motion.div>
 
           <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.35 }}>
@@ -117,6 +117,9 @@ const Home = () => {
                             <img
                               src={college.logo}
                               alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
                               style={{ width: '28px', height: '28px', objectFit: 'contain', borderRadius: '4px', border: '1px solid #eee', padding: '1px', backgroundColor: 'white', flexShrink: 0 }}
                             />
                           )}
@@ -131,7 +134,7 @@ const Home = () => {
                           </span>
                         </Card.Text>
                         <Link to={`/colleges/${college.id}`} state={{ college }} className="btn btn-outline-primary rounded-pill w-100 mt-auto">
-                          View Details
+                          {t('viewDetails')}
                         </Link>
                       </Card.Body>
                     </Card>
@@ -147,7 +150,10 @@ const Home = () => {
 
           <div className="text-center mt-5">
             <Link to="/colleges" className="btn btn-primary-custom">
-              View All {systemStats.totalColleges > 0 ? Number(systemStats.totalColleges).toLocaleString() : ''} Colleges <FaChevronRight />
+              {lang === 'hi'
+                ? `${t('viewAllColleges')}${systemStats.totalColleges > 0 ? ` (${Number(systemStats.totalColleges).toLocaleString()})` : ''}`
+                : `View All ${systemStats.totalColleges > 0 ? Number(systemStats.totalColleges).toLocaleString() : ''} Colleges`}{' '}
+              <FaChevronRight />
             </Link>
           </div>
         </Container>
@@ -157,8 +163,8 @@ const Home = () => {
       <section className="py-5 bg-light">
         <Container>
           <div className="section-title">
-            <h2>Trending Courses</h2>
-            <p>Programs extracted dynamically from active colleges in the database.</p>
+            <h2>{t('trendingCoursesTitle')}</h2>
+            <p>{t('trendingCoursesSub')}</p>
           </div>
           <Row className="g-4">
             {trendingCourses.length > 0 ? (
@@ -191,10 +197,10 @@ const Home = () => {
       {/* Upcoming Exams & Admission Updates */}
       <section className="py-5 bg-white">
         <Container>
-          <Row className="g-5">
+          <Row className="g-4">
             <Col lg={6}>
               <div className="mb-4">
-                <h3 className="fw-bold text-primary border-bottom pb-3 border-2 border-primary" style={{ display: 'inline-block' }}>Upcoming Exams</h3>
+                <h3 className="fw-bold text-primary border-bottom pb-3 border-2 border-primary" style={{ display: 'inline-block' }}>{t('upcomingExamsTitle')}</h3>
               </div>
               <Row className="gy-3">
                 {loading ? (
@@ -236,7 +242,7 @@ const Home = () => {
 
             <Col lg={6}>
               <div className="mb-4">
-                <h3 className="fw-bold text-primary border-bottom pb-3 border-2 border-warning" style={{ display: 'inline-block' }}>Need Admission Guidance?</h3>
+                <h3 className="fw-bold text-primary border-bottom pb-3 border-2 border-warning" style={{ display: 'inline-block' }}>{t('needGuidanceTitle')}</h3>
               </div>
               <Card className="border-0 shadow-sm bg-light">
                 <Card.Body className="p-4">
@@ -245,9 +251,9 @@ const Home = () => {
                     Compare placements, fee structures, and cutoffs side-by-side or request a callback directly from our verified counselors.
                   </p>
                   <div className="d-flex flex-wrap gap-2">
-                    <Link to="/compare" className="btn btn-primary rounded-pill px-4">Compare Colleges</Link>
-                    <Link to="/contact" className="btn btn-outline-primary rounded-pill px-4">Request Callback</Link>
-                    <Link to="/rankings" className="btn btn-warning rounded-pill px-4 text-dark fw-semibold">View 2026 Rankings</Link>
+                    <Link to="/compare" className="btn btn-primary rounded-pill px-4">{t('compareColleges')}</Link>
+                    <Link to="/contact" className="btn btn-outline-primary rounded-pill px-4">{t('requestCallback')}</Link>
+                    <Link to="/rankings" className="btn btn-warning rounded-pill px-4 text-dark fw-semibold">{t('viewRankings')}</Link>
                   </div>
                 </Card.Body>
               </Card>

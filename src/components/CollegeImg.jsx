@@ -7,16 +7,8 @@ const CollegeImgInner = ({ college, index = 0, className, style, alt, ...props }
   const [retryStage, setRetryStage] = useState(0);
 
   const handleError = () => {
-    const origSrc = college?.img || college?.image || '';
-    if (retryStage === 0 && origSrc.startsWith('http')) {
-      const cleanUrl = origSrc.replace(/^https?:\/\//, '');
-      const proxyUrl = `https://images.weserv.nl/?url=${encodeURIComponent(cleanUrl)}&w=900&q=80&output=jpg`;
-      setRetryStage(1);
-      setCurrentSrc(proxyUrl);
-    } else {
-      setRetryStage(2);
-      setCurrentSrc(getCampusFallback(college?.name || String(college?.id || ''), index));
-    }
+    setRetryStage(2);
+    setCurrentSrc(getCampusFallback(college?.name || String(college?.id || ''), index));
   };
 
   const isGeneric = currentSrc && (currentSrc.includes('campus_architecture_') || retryStage === 2);

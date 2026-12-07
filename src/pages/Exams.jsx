@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, Badge, Button, Form, InputGroup, Modal, Spin
 import { FaCalendarAlt, FaSearch, FaExternalLinkAlt, FaCheckCircle, FaLaptop, FaUserCheck } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { CollegeContext } from '../contexts/CollegeContext';
+import { getCampusFallback } from '../utils/campusFallback';
 
 const Exams = () => {
   const { exams, loading } = useContext(CollegeContext);
@@ -68,11 +69,20 @@ const Exams = () => {
           </div>
         ) : (
           <Row className="g-4">
-            {filteredExams.map((exam) => (
+            {filteredExams.map((exam, idx) => (
               <Col md={6} lg={4} key={exam.id || exam.slug}>
                 <Card className="custom-card h-100 border-0 shadow-sm overflow-hidden">
                   <div style={{ height: '160px', overflow: 'hidden' }} className="position-relative bg-secondary">
-                    {exam.img && <img src={exam.img} alt={exam.name} className="w-100 h-100 object-fit-cover" style={{ filter: 'brightness(75%)' }} />}
+                    <img
+                      src={exam.img || getCampusFallback(exam.name, idx)}
+                      alt={exam.name}
+                      className="w-100 h-100 object-fit-cover"
+                      style={{ filter: 'brightness(75%)' }}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = getCampusFallback(exam.name, idx);
+                      }}
+                    />
                     <Badge bg="warning" text="dark" className="position-absolute top-0 end-0 m-3">{exam.level}</Badge>
                     <Badge bg="primary" className="position-absolute bottom-0 start-0 m-3">{exam.stream || exam.tag}</Badge>
                   </div>

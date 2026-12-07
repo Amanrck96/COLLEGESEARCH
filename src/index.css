@@ -198,12 +198,31 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Hero Section */
 .hero-section {
-  background: url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=2000') center/cover no-repeat;
-  padding: 140px 0 100px;
+  background: linear-gradient(135deg, rgba(0, 75, 79, 0.88), rgba(0, 46, 50, 0.85)), url('/images/campuses/campus_iit_delhi.jpg') center/cover no-repeat;
+  padding: 90px 0 75px;
   color: var(--white);
   position: relative;
   overflow: hidden;
-  margin-top: 100px;
+  margin-top: 0;
+}
+
+@media (max-width: 767.98px) {
+  .hero-section {
+    padding: 52px 0 44px;
+  }
+  .hero-search-wrapper {
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: none !important;
+  }
+  .hero-search-wrapper input {
+    width: 100%;
+    border-radius: 8px !important;
+  }
+  .hero-search-wrapper .btn-search-orange {
+    width: 100%;
+    border-radius: 8px !important;
+  }
 }
 
 .hero-section::before {
