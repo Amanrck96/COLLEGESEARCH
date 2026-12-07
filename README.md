@@ -8,17 +8,18 @@ All public listings, counters, reviews, exams, leads, and campus imagery are man
 
 ## Architecture Overview
 
-- **Frontend (`/src`)**: React 19, Vite 8, React Bootstrap, React Router 7.
+- **Frontend (`/src`)**: React 19, Vite 8, React Bootstrap, React Router 7, English/Hindi toggle (`EN` / `हिंदी`).
 - **API (`/api`)**: 11 Vercel Serverless Functions sharing `api/_lib/` helpers:
-  - `/api/auth` — JWT login (`HttpOnly` cookie + Bearer header) for `SUPERADMIN`, `ADMIN`, `OPERATOR`, `VIEWER`
-  - `/api/colleges` & `/api/colleges/[id]` — Filtered search, rankings, comparison, filters metadata, and full CRUD
+  - `/api/auth` — Admin JWT login (`HttpOnly` cookie + Bearer header) for `SUPERADMIN`, `ADMIN`, `OPERATOR`, `VIEWER`
+  - `/api/students` — Student registration (`STU-XXXXXX` ID), bcrypt + `HttpOnly` JWT login (`cc_student_token`), rate limiting (`auth_rate_limits`), forgot/reset password, saved colleges, activity telemetry, and Admin CRM student timeline endpoints
+  - `/api/colleges` & `/api/colleges/[id]` — Multi-filter search, Gemini/NLP smart fallback (`mode=suggest`), rankings, comparison, filters metadata, and full CRUD
   - `/api/exams` — Entrance exams catalog CRUD
-  - `/api/leads` — Public form submissions (`Contact`, `Callback Request`, `Apply Inquiry`) & CRM management
+  - `/api/leads` — Public form submissions (`Contact`, `Callback Request`, `Apply Inquiry`, `Newsletter`) auto-linked to logged-in students & CRM management
   - `/api/reviews` — Public reviews/corrections submission & Admin moderation
-  - `/api/stats` — Live database counters (`totalColleges`, `totalLeads`, `reviewsPending`, `lastSyncTime`) & CRM settings
+  - `/api/stats` — Live database counters (`totalColleges`, `totalLeads`, `reviewsPending`, `totalStudents`, `newStudentsToday`, `activeStudentsNow`, `mostSearchedColleges`, `lastSyncTime`), audit logs (`auditLogs=1`), & CRM settings
   - `/api/upload` — Direct campus image upload (file or URL) to Vercel Blob or Supabase Storage
   - `/api/sync/excel` & `/api/cron/sync-sheets` — Manual `.xlsx` upload, on-demand URL sync, and scheduled Vercel Cron sync
-- **Database (`/db/schema.sql`)**: PostgreSQL tables `colleges`, `college_images`, `exams`, `leads`, `reviews`, `site_stats`, `admin_users`, `audit_logs`, `sync_runs`.
+- **Database (`/db/schema.sql`)**: PostgreSQL tables `colleges`, `college_images`, `exams`, `leads`, `reviews`, `site_stats`, `admin_users`, `audit_logs`, `sync_runs`, `students`, `student_saved_colleges`, `student_activities`, `auth_rate_limits`.
 
 ---
 
@@ -83,3 +84,21 @@ Download a ready-to-use `.xlsx` template directly via **"Download Template (.xls
    - **Image re-hosting**: If `image_url` changed since the last sync, the image is downloaded, validated (`image/*`, <= 10MB), uploaded to Vercel Blob / Supabase Storage, and saved in `college_images` + `colleges.image_url`. Unchanged URLs are skipped. If an image URL fails, the previous image is preserved and the failure is logged.
    - **Deactivation**: Setting `status = inactive` (or enabling *"Full catalog replace"* to deactivate rows removed from the sheet) marks colleges inactive without losing historical leads or audit records.
    - **Monitoring**: Every manual and cron run is recorded in **`sync_runs`** with `added`, `updated`, `deactivated`, `images_synced`, `failed`, and row-level errors.
+
+---
+
+## Student Portal & CRM Activity Tracking
+
+- **Student Portal (`/student/register`, `/student/login`, `/student/forgot-password`, `/student/dashboard`)**:
+  - Separate authentication (`cc_student_token` `HttpOnly` JWT cookie) from Admin CRM sessions, with Postgres-backed brute-force rate limiting (`auth_rate_limits`) and bcrypt password hashing.
+  - Registration issues a unique `STU-XXXXXX` ID (`student_code_seq`) and displays a counselling activity-tracking privacy notice.
+  - Tracks `PAGE_VIEW`, `TIME_SPENT`, `SEARCH`, `COLLEGE_VIEW`, `COLLEGE_SAVE`, `COLLEGE_UNSAVE`, `COMPARE`, `REVIEW_SUBMIT`, `LEAD_SUBMIT`, `LOGIN`, and `LOGOUT` to PostgreSQL (`student_activities`), while auto-linking submitted leads and reviews to `student_id`.
+- **Admin CRM (`https://thecollegecompass.vercel.app/admin`)**:
+  - **Role-Based Access Control**: `SUPERADMIN`, `ADMIN`, `OPERATOR`, and read-only `VIEWER` (`403` enforced on write endpoints).
+  - **Students Directory (`🎓 Students`)**: Search by `STU-XXXXXX`, name, email, or phone; filter by status, inquiry count, and recency; open any student's full **Profile & Activity Timeline** modal (saved/viewed colleges, search history, linked leads, counselor notes/status, and `.xlsx` export).
+
+---
+
+## Verification & Test Report
+
+See [TEST_REPORT.md](./TEST_REPORT.md) and captured verification screenshots in [docs/screenshots/](./docs/screenshots/) for live production test results covering all `/colleges` filters, end-to-end Student lifecycles, Admin CRM modules, Excel/Vercel Blob image sync, and desktop/mobile responsiveness checks.
