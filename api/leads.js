@@ -1,10 +1,10 @@
 import { query, refreshSiteStatsSnapshot } from './_lib/db.js';
-import { requireRole, recordAuditLog } from './_lib/auth.js';
+import { requireRole, recordAuditLog, verifyStudentToken, logStudentActivity } from './_lib/auth.js';
 import { serializeLead } from './_lib/mappers.js';
 
 export default async function handler(req, res) {
   try {
-    // Public Lead Submission (Contact form, Callback Request, Apply Inquiry)
+    // Public Lead Submission (Contact form, Callback Request, Apply Inquiry, Newsletter)
     if (req.method === 'POST') {
       const {
         name,
@@ -22,12 +22,13 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Name and either phone or email are required.' });
       }
 
+      const loggedStudent = verifyStudentToken(req);
       const resolvedCollege = String(college || collegeName || '').trim();
       const parsedCollegeId = collegeId ? parseInt(collegeId, 10) : null;
 
       const { rows } = await query(
-        `INSERT INTO leads (name, phone, email, college_id, college_name, course, message, source_page, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'New')
+        `INSERT INTO leads (name, phone, email, college_id, college_name, course, message, source_page, status, student_id, student_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'New', $9, $10)
          RETURNING *`,
         [
           String(name).trim(),
@@ -38,17 +39,36 @@ export default async function handler(req, res) {
           String(course).trim(),
           String(message).trim(),
           String(sourcePage).trim(),
+          loggedStudent ? loggedStudent.id : null,
+          loggedStudent ? loggedStudent.studentCode : '',
         ]
       );
 
+      const lead = rows[0];
+      if (loggedStudent) {
+        await logStudentActivity({
+          studentId: loggedStudent.id,
+          studentCode: loggedStudent.studentCode,
+          activityType: 'LEAD_SUBMIT',
+          pagePath: sourcePage,
+          collegeId: Number.isNaN(parsedCollegeId) ? null : parsedCollegeId,
+          collegeName: resolvedCollege,
+          metadata: { leadId: lead.id, course: String(course).trim(), sourcePage: String(sourcePage).trim() },
+          req,
+        });
+      }
+
       await refreshSiteStatsSnapshot();
       await recordAuditLog(
-        { name: String(name).trim(), role: 'PUBLIC_LEAD' },
+        {
+          name: String(name).trim(),
+          role: loggedStudent ? `STUDENT (${loggedStudent.studentCode})` : 'PUBLIC_LEAD',
+        },
         'Lead Submitted',
         `${sourcePage}: ${name} (${phone || email})${resolvedCollege ? ` for ${resolvedCollege}` : ''}`
       );
 
-      return res.status(201).json({ success: true, lead: serializeLead(rows[0]) });
+      return res.status(201).json({ success: true, lead: serializeLead(lead) });
     }
 
     // GET /api/leads -> Admin CRM list with search & filters

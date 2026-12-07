@@ -1,21 +1,26 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { Container, Row, Col, Card, Nav, Tab, Badge, Button, Form, Table, Spinner, InputGroup, Modal, Alert } from 'react-bootstrap';
 import { motion } from 'framer-motion';
 import {
   FaMapMarkerAlt, FaStar, FaBuilding, FaInfoCircle, FaPhoneAlt, FaGlobe,
   FaEnvelope, FaBriefcase, FaGraduationCap, FaCheckCircle, FaBed, FaSearch, FaExchangeAlt,
+  FaBookmark, FaRegBookmark, FaAward,
 } from 'react-icons/fa';
-import { useParams, useLocation, Link } from 'react-router-dom';
+import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import { CollegeContext } from '../contexts/CollegeContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import { useToast } from '../contexts/ToastContext';
 import CollegeImg from '../components/CollegeImg';
 import CollegeMapView from '../components/CollegeMapView';
 import { useTranslation } from '../utils/i18n';
+import { NATIONAL_SCHOLARSHIPS } from './Scholarships';
 
 const CollegeDetail = () => {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { fetchCollegeById, submitLead, submitReview } = useContext(CollegeContext);
+  const { student, savedIds, toggleSaveCollege, trackActivity } = useContext(StudentAuthContext);
   const { showToast } = useToast();
   const { t } = useTranslation();
 
@@ -48,6 +53,20 @@ const CollegeDetail = () => {
 
   // Inaccuracy Modal state
   const [showReportModal, setShowReportModal] = useState(false);
+  const viewedKeyRef = useRef('');
+
+  useEffect(() => {
+    if (!student || !college?.id) return;
+    const key = `${student.id}:${college.id}`;
+    if (viewedKeyRef.current === key) return;
+    viewedKeyRef.current = key;
+    trackActivity('COLLEGE_VIEW', {
+      pagePath: `/colleges/${college.id}`,
+      collegeId: college.id,
+      collegeName: college.name,
+      metadata: { city: college.city || college.location, state: college.state },
+    });
+  }, [student, college, trackActivity]);
 
   useEffect(() => {
     let active = true;
@@ -74,8 +93,20 @@ const CollegeDetail = () => {
   }, [id, fetchCollegeById, location.state?.college]);
 
   useEffect(() => {
+    if (student) {
+      setApplyName((p) => p || student.name || '');
+      setApplyPhone((p) => p || student.phone || '');
+      setApplyEmail((p) => p || student.email || '');
+      setCallbackName((p) => p || student.name || '');
+      setCallbackPhone((p) => p || student.phone || '');
+      setCallbackEmail((p) => p || student.email || '');
+      setReviewName((p) => p || student.name || '');
+    }
+  }, [student]);
+
+  useEffect(() => {
     const tab = new URLSearchParams(location.search).get('tab');
-    const validTabs = ['overview', 'courses', 'admissions', 'placements', 'reviews', 'facilities', 'gallery'];
+    const validTabs = ['overview', 'courses', 'admissions', 'placements', 'reviews', 'facilities', 'gallery', 'scholarships'];
     if (tab && validTabs.includes(tab)) setActiveTab(tab);
   }, [location.search]);
 
@@ -215,15 +246,37 @@ const CollegeDetail = () => {
               </Col>
               <Col md={4} className="text-md-end mt-3 mt-md-0">
                 <Button className="btn-primary-custom btn-lg shadow w-100 mb-2" onClick={() => setShowApplyModal(true)}>
-                  Apply / Enquire Now
+                  {t('applyAdmission')}
                 </Button>
                 <div className="d-flex gap-2">
-                  <Button as={Link} to={`/compare?ids=${college.id}`} variant="outline-light" className="w-50 rounded-pill fw-semibold">
+                  <Button
+                    variant={savedIds.includes(college.id) ? 'warning' : 'outline-light'}
+                    className="rounded-pill fw-semibold px-3"
+                    onClick={async () => {
+                      const r = await toggleSaveCollege(college);
+                      if (r?.requiresAuth) {
+                        showToast('Please log in as a student to save colleges.', 'info');
+                        navigate('/student/login');
+                        return;
+                      }
+                      showToast(r.saved ? `Saved ${college.name}!` : `Unsaved ${college.name}`, 'info');
+                    }}
+                  >
+                    {savedIds.includes(college.id) ? <FaBookmark className="me-1" /> : <FaRegBookmark className="me-1" />}
+                    {savedIds.includes(college.id) ? t('savedCollege') : t('saveCollege')}
+                  </Button>
+                  <Button
+                    as={Link}
+                    to={`/compare?ids=${college.id}`}
+                    variant="outline-light"
+                    className="flex-grow-1 rounded-pill fw-semibold"
+                    onClick={() => student && trackActivity('COMPARE', { pagePath: '/compare', collegeId: college.id, collegeName: college.name, metadata: { comparedIds: [college.id] } })}
+                  >
                     <FaExchangeAlt className="me-1" /> Compare
                   </Button>
                   <Button
                     variant="outline-light"
-                    className="w-50 rounded-pill fw-semibold"
+                    className="flex-grow-1 rounded-pill fw-semibold"
                     onClick={() => window.open(getSafeWebsiteUrl(college), '_blank', 'noopener,noreferrer')}
                   >
                     <FaGlobe className="me-1" /> Website ↗
@@ -248,6 +301,7 @@ const CollegeDetail = () => {
                 <Nav.Item><Nav.Link eventKey="reviews" className={`fw-medium rounded ${activeTab === 'reviews' ? 'bg-primary text-white' : 'text-dark'}`}>{t('reviews')}</Nav.Link></Nav.Item>
                 <Nav.Item><Nav.Link eventKey="facilities" className={`fw-medium rounded ${activeTab === 'facilities' ? 'bg-primary text-white' : 'text-dark'}`}>{t('facilities')}</Nav.Link></Nav.Item>
                 <Nav.Item><Nav.Link eventKey="gallery" className={`fw-medium rounded ${activeTab === 'gallery' ? 'bg-primary text-white' : 'text-dark'}`}>{t('gallery')}</Nav.Link></Nav.Item>
+                <Nav.Item><Nav.Link eventKey="scholarships" className={`fw-medium rounded ${activeTab === 'scholarships' ? 'bg-primary text-white' : 'text-dark'}`}>{t('scholarshipsCutoffs')}</Nav.Link></Nav.Item>
               </Nav>
 
               <Tab.Content>
@@ -470,6 +524,31 @@ const CollegeDetail = () => {
                         <Col><p className="text-muted">Only primary campus image currently attached.</p></Col>
                       )}
                     </Row>
+                  </Card>
+                </Tab.Pane>
+
+                <Tab.Pane eventKey="scholarships">
+                  <Card className="border-0 shadow-sm p-4">
+                    <h4 className="fw-bold text-primary mb-3"><FaAward className="me-2 text-warning" />Scholarships, Merit Aid &amp; Cutoff Benchmarks</h4>
+                    <p className="text-muted small mb-4">
+                      Students admitted to <strong>{college.name}</strong> (Rank #{college.ranking || 100}) can apply for central, state, and merit-cum-means financial aid programs:
+                    </p>
+                    <Row className="g-3 mb-4">
+                      {NATIONAL_SCHOLARSHIPS.slice(0, 4).map((sch) => (
+                        <Col md={6} key={sch.id}>
+                          <div className="p-3 border rounded bg-light h-100">
+                            <Badge bg="primary" className="mb-2">{sch.category}</Badge>
+                            <h6 className="fw-bold text-dark mb-1">{sch.title}</h6>
+                            <div className="text-success fw-semibold small mb-1">{sch.amount}</div>
+                            <p className="text-muted small mb-0">{sch.eligibility}</p>
+                          </div>
+                        </Col>
+                      ))}
+                    </Row>
+                    <div className="p-3 bg-primary bg-opacity-10 rounded small">
+                      <strong>Accepted Cutoff Exams:</strong> {college.exams || 'University Entrance / Merit Counseling'} •{' '}
+                      <Link to="/scholarships" className="fw-bold text-primary">Explore All Scholarships →</Link>
+                    </div>
                   </Card>
                 </Tab.Pane>
               </Tab.Content>

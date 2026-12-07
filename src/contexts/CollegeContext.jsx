@@ -188,6 +188,7 @@ export const CollegeProvider = ({ children }) => {
   const submitLead = async (leadPayload) => {
     const res = await fetch('/api/leads', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(leadPayload),
     });
@@ -200,6 +201,7 @@ export const CollegeProvider = ({ children }) => {
   const submitReview = async (reviewPayload) => {
     const res = await fetch('/api/reviews', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reviewPayload),
     });

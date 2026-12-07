@@ -3,10 +3,12 @@ import { Container, Row, Col, Card, Form, Badge, Button, ListGroup, Spinner } fr
 import { FaExchangeAlt, FaTimes } from 'react-icons/fa';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CollegeContext } from '../contexts/CollegeContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import CollegeImg from '../components/CollegeImg';
 
 const CompareColleges = () => {
   const { fetchColleges } = useContext(CollegeContext);
+  const { student, trackActivity } = useContext(StudentAuthContext);
   const [searchParams] = useSearchParams();
   const [selectedColleges, setSelectedColleges] = useState([]);
   const [loadingSelected, setLoadingSelected] = useState(false);
@@ -34,11 +36,20 @@ const CompareColleges = () => {
     if (initial.length > 0) {
       setLoadingSelected(true);
       fetchColleges({ ids: initial.slice(0, 3).join(',') })
-        .then((res) => setSelectedColleges(res?.colleges || []))
+        .then((res) => {
+          const cols = res?.colleges || [];
+          setSelectedColleges(cols);
+          if (student && cols.length > 0) {
+            trackActivity('COMPARE', {
+              pagePath: '/compare',
+              metadata: { comparedIds: cols.map((c) => c.id), comparedNames: cols.map((c) => c.name) },
+            });
+          }
+        })
         .catch(() => setSelectedColleges([]))
         .finally(() => setLoadingSelected(false));
     }
-  }, [searchParams, fetchColleges]);
+  }, [searchParams, fetchColleges, student, trackActivity]);
 
   // Debounced live DB search for comparison selector
   useEffect(() => {
@@ -63,7 +74,16 @@ const CompareColleges = () => {
 
   const handleSelect = (college) => {
     if (selectedColleges.length < 3) {
-      setSelectedColleges((prev) => [...prev, college]);
+      const updated = [...selectedColleges, college];
+      setSelectedColleges(updated);
+      if (student) {
+        trackActivity('COMPARE', {
+          pagePath: '/compare',
+          collegeId: college.id,
+          collegeName: college.name,
+          metadata: { comparedIds: updated.map((c) => c.id), comparedNames: updated.map((c) => c.name) },
+        });
+      }
     }
     setSearchQuery('');
     setSuggestions([]);

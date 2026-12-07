@@ -15,33 +15,97 @@ export default async function handler(req, res) {
       });
     }
 
+    if (req.query?.auditLogs === '1') {
+      const actor = requireRole(req, res, 'VIEWER');
+      if (!actor) return;
+      const limit = Math.min(300, Math.max(10, parseInt(req.query?.limit || '100', 10)));
+      const { rows } = await query(
+        `SELECT id, actor_name, actor_role, action, details, created_at
+         FROM audit_logs ORDER BY created_at DESC LIMIT $1`,
+        [limit]
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({
+        logs: rows.map((r) => ({
+          id: r.id,
+          user: r.actor_name,
+          role: r.actor_role,
+          action: r.action,
+          details: r.details,
+          timestamp: new Date(r.created_at).toLocaleString(),
+          createdAt: r.created_at,
+        })),
+      });
+    }
+
     if (req.method === 'GET') {
       await ensureSchema();
       const db = getPool();
       const isAdmin = Boolean(verifyToken(req));
 
-      const [collegeCounts, examCount, reviewCount, leadCounts, statusBreakdown, syncRow, settingsRow] =
-        await Promise.all([
-          db.query(`
-            SELECT
-              COUNT(*)::int AS total_all,
-              COUNT(*) FILTER (WHERE is_active = TRUE AND published = TRUE)::int AS active_published,
-              COALESCE(SUM(reviews_count) FILTER (WHERE is_active = TRUE AND published = TRUE), 0)::bigint AS total_reviews,
-              COALESCE(SUM(jsonb_array_length(courses)) FILTER (WHERE is_active = TRUE AND published = TRUE), 0)::int AS total_courses
-            FROM colleges
-          `),
-          db.query(`SELECT COUNT(*)::int AS cnt FROM exams WHERE is_active = TRUE`),
-          db.query(`SELECT COUNT(*)::int AS cnt FROM reviews WHERE status = 'PENDING'`),
-          db.query(`
-            SELECT
-              COUNT(*)::int AS total_leads,
-              COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW()))::int AS new_leads_today
-            FROM leads
-          `),
-          db.query(`SELECT status, COUNT(*)::int AS cnt FROM leads GROUP BY status`),
-          db.query(`SELECT * FROM sync_runs ORDER BY started_at DESC LIMIT 1`),
-          db.query(`SELECT value FROM site_stats WHERE key = 'settings'`),
-        ]);
+      const [
+        collegeCounts,
+        examCount,
+        reviewCount,
+        leadCounts,
+        statusBreakdown,
+        syncRow,
+        settingsRow,
+        studentCounts,
+        topCollegesRes,
+        topKeywordsRes,
+      ] = await Promise.all([
+        db.query(`
+          SELECT
+            COUNT(*)::int AS total_all,
+            COUNT(*) FILTER (WHERE is_active = TRUE AND published = TRUE)::int AS active_published,
+            COALESCE(SUM(reviews_count) FILTER (WHERE is_active = TRUE AND published = TRUE), 0)::bigint AS total_reviews,
+            COALESCE(SUM(jsonb_array_length(courses)) FILTER (WHERE is_active = TRUE AND published = TRUE), 0)::int AS total_courses
+          FROM colleges
+        `),
+        db.query(`SELECT COUNT(*)::int AS cnt FROM exams WHERE is_active = TRUE`),
+        db.query(`SELECT COUNT(*)::int AS cnt FROM reviews WHERE status = 'PENDING'`),
+        db.query(`
+          SELECT
+            COUNT(*)::int AS total_leads,
+            COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW()))::int AS new_leads_today
+          FROM leads
+        `),
+        db.query(`SELECT status, COUNT(*)::int AS cnt FROM leads GROUP BY status`),
+        db.query(`SELECT * FROM sync_runs ORDER BY started_at DESC LIMIT 1`),
+        db.query(`SELECT value FROM site_stats WHERE key = 'settings'`),
+        isAdmin
+          ? db.query(`
+              SELECT
+                COUNT(*)::int AS total_students,
+                COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW()))::int AS new_students_today,
+                COUNT(*) FILTER (WHERE last_active_at >= NOW() - INTERVAL '15 minutes')::int AS active_now
+              FROM students
+            `)
+          : Promise.resolve({ rows: [] }),
+        isAdmin
+          ? db.query(`
+              SELECT college_id, college_name, COUNT(*)::int AS hits
+              FROM student_activities
+              WHERE college_id IS NOT NULL AND college_name <> ''
+                AND activity_type IN ('COLLEGE_VIEW', 'COLLEGE_SAVE', 'LEAD_SUBMIT')
+              GROUP BY college_id, college_name
+              ORDER BY hits DESC LIMIT 6
+            `)
+          : Promise.resolve({ rows: [] }),
+        isAdmin
+          ? db.query(`
+              SELECT
+                COALESCE(NULLIF(TRIM(metadata->>'q'), ''), CONCAT_WS(', ', NULLIF(metadata->'filters'->>'state', ''), NULLIF(metadata->'filters'->>'course', ''), NULLIF(metadata->'filters'->>'type', ''))) AS term,
+                COUNT(*)::int AS hits
+              FROM student_activities
+              WHERE activity_type = 'SEARCH'
+              GROUP BY term
+              HAVING COALESCE(NULLIF(TRIM(metadata->>'q'), ''), CONCAT_WS(', ', NULLIF(metadata->'filters'->>'state', ''), NULLIF(metadata->'filters'->>'course', ''), NULLIF(metadata->'filters'->>'type', ''))) <> ''
+              ORDER BY hits DESC LIMIT 6
+            `)
+          : Promise.resolve({ rows: [] }),
+      ]);
 
       const settings = settingsRow.rows[0]?.value || {};
       const lastSync = syncRow.rows[0] || null;
@@ -60,6 +124,11 @@ export default async function handler(req, res) {
         totalLeads: isAdmin ? (leadCounts.rows[0]?.total_leads || 0) : undefined,
         newLeadsToday: isAdmin ? (leadCounts.rows[0]?.new_leads_today || 0) : undefined,
         leadsByStatus: isAdmin ? leadsByStatus : undefined,
+        totalStudents: isAdmin ? (studentCounts.rows[0]?.total_students || 0) : undefined,
+        newStudentsToday: isAdmin ? (studentCounts.rows[0]?.new_students_today || 0) : undefined,
+        activeStudentsNow: isAdmin ? (studentCounts.rows[0]?.active_now || 0) : undefined,
+        mostSearchedColleges: isAdmin ? topCollegesRes.rows : undefined,
+        mostSearchedKeywords: isAdmin ? topKeywordsRes.rows : undefined,
         lastSyncTime: lastSync?.finished_at || lastSync?.started_at || null,
         lastSyncStatus: lastSync?.status || null,
         storageConfigured: isAdmin ? isStorageConfigured() : undefined,

@@ -49,6 +49,7 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
   const handleExportExcel = () => {
     const rows = leads.map((l) => ({
       ID: l.id,
+      'Student ID': l.studentCode || 'Guest',
       Name: l.name,
       Phone: l.phone,
       Email: l.email,
@@ -179,7 +180,10 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
               leads.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <div className="fw-bold text-dark">{l.name}</div>
+                    <div className="fw-bold text-dark d-flex align-items-center gap-1 flex-wrap">
+                      <span>{l.name}</span>
+                      {l.studentCode && <Badge bg="dark" style={{ fontSize: '10px' }}>{l.studentCode}</Badge>}
+                    </div>
                     <div className="text-muted">{l.phone || '—'}</div>
                     <div className="text-muted">{l.email || '—'}</div>
                   </td>

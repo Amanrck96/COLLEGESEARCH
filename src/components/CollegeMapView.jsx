@@ -1,22 +1,26 @@
 import React, { useState } from 'react';
 import { getCollegeCoordinates } from '../utils/geoCoords';
-import { FaExternalLinkAlt, FaMapMarkerAlt, FaExpand } from 'react-icons/fa';
+import { FaMapMarkerAlt, FaExpand } from 'react-icons/fa';
 
 export default function CollegeMapView({ college, height = '240px' }) {
   const [isLoaded, setIsLoaded] = useState(false);
+  const [useOsmFallback, setUseOsmFallback] = useState(false);
   if (!college) return null;
 
   const coords = getCollegeCoordinates(college);
   const lat = coords.lat;
   const lon = coords.lon;
-  const delta = 0.025; // Zoom scale for locality
+  const delta = 0.025;
 
+  const searchQueryText = [college.name, college.address || college.location || college.city, college.state, 'India']
+    .filter(Boolean)
+    .join(', ');
+
+  const googleEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(searchQueryText)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
   const bbox = `${lon - delta}%2C${lat - delta}%2C${lon + delta}%2C${lat + delta}`;
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}`;
-  
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    college.name + ' ' + (college.address || college.location || '') + ' ' + (college.state || '')
-  )}`;
+
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchQueryText)}`;
 
   const handleOpenMap = (e) => {
     e.preventDefault();
@@ -25,25 +29,25 @@ export default function CollegeMapView({ college, height = '240px' }) {
   };
 
   return (
-    <div 
-      className="position-relative overflow-hidden rounded-3 border shadow-sm college-map-container" 
+    <div
+      className="position-relative overflow-hidden rounded-3 border shadow-sm college-map-container"
       style={{ height, width: '100%', cursor: 'pointer', backgroundColor: '#f1f5f9' }}
       onClick={handleOpenMap}
       title="Click to open directions in Google Maps"
     >
-      {/* Live Map Iframe */}
       <iframe
-        title={`${college.name} Location Map`}
-        src={osmUrl}
+        title={`${college.name} Google Maps Location`}
+        src={useOsmFallback ? osmUrl : googleEmbedUrl}
         width="100%"
         height="100%"
-        style={{ border: 0, pointerEvents: 'none', filter: isLoaded ? 'none' : 'blur(2px)', transition: 'filter 0.3s' }}
+        style={{ border: 0, pointerEvents: 'none', filter: isLoaded ? 'none' : 'blur(1px)', transition: 'filter 0.3s' }}
         onLoad={() => setIsLoaded(true)}
+        onError={() => setUseOsmFallback(true)}
         loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
       />
 
-      {/* Floating Expand Icon Button (Top Right) */}
-      <div 
+      <div
         className="position-absolute shadow-sm d-flex align-items-center justify-content-center"
         style={{
           top: '12px',
@@ -55,7 +59,6 @@ export default function CollegeMapView({ college, height = '240px' }) {
           borderRadius: '50%',
           zIndex: 3,
           cursor: 'pointer',
-          transition: 'transform 0.2s',
         }}
         onClick={handleOpenMap}
         title="Open Fullscreen in Google Maps"
@@ -63,8 +66,7 @@ export default function CollegeMapView({ college, height = '240px' }) {
         <FaExpand size={13} />
       </div>
 
-      {/* Location Badge (Top Left) */}
-      <div 
+      <div
         className="position-absolute d-flex align-items-center gap-1 shadow-sm px-2 py-1 rounded-pill"
         style={{
           top: '12px',
@@ -73,43 +75,30 @@ export default function CollegeMapView({ college, height = '240px' }) {
           fontSize: '11px',
           fontWeight: 600,
           color: '#334155',
-          zIndex: 3
+          zIndex: 3,
         }}
       >
         <FaMapMarkerAlt className="text-danger" size={11} />
-        <span className="text-truncate" style={{ maxWidth: '140px' }}>
-          {college.location || college.state || 'India'}
+        <span className="text-truncate" style={{ maxWidth: '150px' }}>
+          {college.location || college.city || college.state || 'India'}
         </span>
       </div>
 
-      {/* Map Attribution (Bottom Right) */}
-      <div 
+      <div
         className="position-absolute px-2 py-0.5"
         style={{
-          bottom: '2px',
-          right: '4px',
-          fontSize: '9px',
-          color: '#64748b',
-          backgroundColor: 'rgba(255, 255, 255, 0.85)',
-          borderRadius: '3px',
+          bottom: '4px',
+          right: '6px',
+          fontSize: '10px',
+          color: '#0f172a',
+          backgroundColor: 'rgba(255, 255, 255, 0.9)',
+          borderRadius: '4px',
           zIndex: 2,
-          pointerEvents: 'none'
+          pointerEvents: 'none',
         }}
       >
-        © OpenStreetMap • Click to navigate
+        {useOsmFallback ? 'OpenStreetMap • Open Google Maps ↗' : 'Google Maps • Click to open directions ↗'}
       </div>
-
-      {/* Hover Overlay Hint */}
-      <div 
-        className="position-absolute w-100 h-100 d-flex align-items-center justify-content-center map-hover-overlay"
-        style={{
-          top: 0,
-          left: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.08)',
-          zIndex: 2,
-          transition: 'background-color 0.2s'
-        }}
-      />
     </div>
   );
 }

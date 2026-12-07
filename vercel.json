@@ -12,6 +12,10 @@
       "destination": "/api/stats?health=1"
     },
     {
+      "source": "/api/audit-logs",
+      "destination": "/api/stats?auditLogs=1"
+    },
+    {
       "source": "/((?!api/|assets/|images/|uploads/|favicon\\.svg|icons\\.svg|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }

@@ -1,5 +1,5 @@
 import { query, getPool, refreshSiteStatsSnapshot } from './_lib/db.js';
-import { verifyToken, requireRole, recordAuditLog } from './_lib/auth.js';
+import { verifyToken, requireRole, recordAuditLog, verifyStudentToken, logStudentActivity } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   try {
@@ -56,12 +56,34 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'collegeId, authorName, and content are required.' });
       }
 
+      const loggedStudent = verifyStudentToken(req);
       const { rows } = await query(
-        `INSERT INTO reviews (college_id, author_name, rating, content, status, review_type, field_name)
-         VALUES ($1, $2, $3, $4, 'PENDING', $5, $6)
+        `INSERT INTO reviews (college_id, author_name, rating, content, status, review_type, field_name, student_id, student_code)
+         VALUES ($1, $2, $3, $4, 'PENDING', $5, $6, $7, $8)
          RETURNING *`,
-        [Number(collegeId), String(authorName).trim(), Math.min(5, Math.max(1, Number(rating) || 5)), String(content).trim(), String(reviewType), String(fieldName)]
+        [
+          Number(collegeId),
+          String(authorName).trim(),
+          Math.min(5, Math.max(1, Number(rating) || 5)),
+          String(content).trim(),
+          String(reviewType),
+          String(fieldName),
+          loggedStudent ? loggedStudent.id : null,
+          loggedStudent ? loggedStudent.studentCode : '',
+        ]
       );
+
+      if (loggedStudent) {
+        await logStudentActivity({
+          studentId: loggedStudent.id,
+          studentCode: loggedStudent.studentCode,
+          activityType: 'REVIEW_SUBMIT',
+          pagePath: `/colleges/${collegeId}`,
+          collegeId: Number(collegeId),
+          metadata: { reviewType: String(reviewType), rating: Number(rating) || 5 },
+          req,
+        });
+      }
 
       await refreshSiteStatsSnapshot();
       await recordAuditLog(

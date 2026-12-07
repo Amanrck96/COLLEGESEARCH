@@ -174,3 +174,80 @@ ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sync_runs ENABLE ROW LEVEL SECURITY;
 
+-- Student Portal & Activity Tracking Schema
+CREATE SEQUENCE IF NOT EXISTS student_code_seq START 1;
+
+CREATE TABLE IF NOT EXISTS students (
+  id SERIAL PRIMARY KEY,
+  student_code TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  target_course TEXT NOT NULL DEFAULT '',
+  preferred_city TEXT NOT NULL DEFAULT '',
+  preferred_state TEXT NOT NULL DEFAULT '',
+  security_hint TEXT NOT NULL DEFAULT 'Registered Phone / Recovery PIN',
+  recovery_answer_hash TEXT NOT NULL DEFAULT '',
+  reset_token_hash TEXT NOT NULL DEFAULT '',
+  reset_expires_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'Active',
+  admin_notes TEXT NOT NULL DEFAULT '',
+  consent_tracking BOOLEAN NOT NULL DEFAULT TRUE,
+  last_active_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_email_unique ON students (LOWER(email)) WHERE email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_phone_unique ON students (phone) WHERE phone <> '';
+CREATE INDEX IF NOT EXISTS idx_students_last_active ON students (last_active_at DESC);
+
+CREATE TABLE IF NOT EXISTS student_saved_colleges (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  college_id INTEGER NOT NULL REFERENCES colleges(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(student_id, college_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_saved_student ON student_saved_colleges (student_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS student_activities (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  student_code TEXT NOT NULL DEFAULT '',
+  activity_type TEXT NOT NULL,
+  page_path TEXT NOT NULL DEFAULT '',
+  college_id INTEGER,
+  college_name TEXT NOT NULL DEFAULT '',
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ip_address TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_act_student_time ON student_activities (student_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_student_act_type_time ON student_activities (activity_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_student_act_college ON student_activities (college_id);
+
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  key TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  locked_until TIMESTAMPTZ
+);
+
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS student_id INTEGER REFERENCES students(id) ON DELETE SET NULL;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS student_code TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_leads_student_id ON leads (student_id);
+
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS student_id INTEGER REFERENCES students(id) ON DELETE SET NULL;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS student_code TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE student_saved_colleges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE student_activities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth_rate_limits ENABLE ROW LEVEL SECURITY;
+

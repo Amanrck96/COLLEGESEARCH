@@ -85,6 +85,8 @@ export function serializeLead(row) {
   if (!row) return null;
   return {
     id: Number(row.id),
+    studentId: row.student_id ? Number(row.student_id) : null,
+    studentCode: row.student_code || '',
     name: row.name,
     phone: row.phone || '',
     email: row.email || '',
@@ -98,5 +100,32 @@ export function serializeLead(row) {
     assignedTo: row.assigned_to || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+export function serializeStudent(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    studentCode: row.student_code,
+    name: row.name,
+    email: row.email || '',
+    phone: row.phone || '',
+    targetCourse: row.target_course || '',
+    preferredCity: row.preferred_city || '',
+    preferredState: row.preferred_state || '',
+    securityHint: row.security_hint || 'Registered Phone / Recovery PIN',
+    status: row.status || 'Active',
+    adminNotes: row.admin_notes || '',
+    consentTracking: row.consent_tracking !== false,
+    lastActiveAt: row.last_active_at,
+    lastLoginAt: row.last_login_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...(row.leads_count !== undefined ? { leadsCount: Number(row.leads_count) } : {}),
+    ...(row.saved_count !== undefined ? { savedCount: Number(row.saved_count) } : {}),
+    ...(row.views_count !== undefined ? { viewsCount: Number(row.views_count) } : {}),
+    ...(row.searches_count !== undefined ? { searchesCount: Number(row.searches_count) } : {}),
+    ...(row.activities_count !== undefined ? { activitiesCount: Number(row.activities_count) } : {}),
   };
 }

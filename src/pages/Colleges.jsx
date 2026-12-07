@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { Container, Row, Col, Card, Form, Badge, Button, InputGroup, Spinner, Modal } from 'react-bootstrap';
 import { motion } from 'framer-motion';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FaSearch, FaMapMarkerAlt, FaStar, FaFilter, FaExchangeAlt } from 'react-icons/fa';
+import { FaSearch, FaMapMarkerAlt, FaStar, FaFilter, FaExchangeAlt, FaBookmark, FaRegBookmark, FaMagic } from 'react-icons/fa';
 
 import { CollegeContext } from '../contexts/CollegeContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../utils/i18n';
 import CollegeImg from '../components/CollegeImg';
 import { getCampusFallback } from '../utils/campusFallback';
 
@@ -30,7 +32,9 @@ const DEFAULT_COURSES = [
 
 const Colleges = () => {
   const { fetchColleges, fetchFilters, submitLead } = useContext(CollegeContext);
+  const { student, savedIds, toggleSaveCollege, trackActivity } = useContext(StudentAuthContext);
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -39,6 +43,8 @@ const Colleges = () => {
   const [collegesLoading, setCollegesLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [compareIds, setCompareIds] = useState([]);
+  const [smartSuggest, setSmartSuggest] = useState(null);
+  const lastSearchLogRef = useRef('');
   const itemsPerPage = 12;
 
   // Apply Inquiry Modal state
@@ -143,6 +149,14 @@ const Colleges = () => {
         if (active) {
           setCollegesList(data.colleges || []);
           setTotalColleges(data.totalCount || 0);
+          setSmartSuggest(null);
+
+          if ((data.totalCount || 0) === 0 && searchTerm.trim()) {
+            fetch(`/api/colleges?mode=suggest&q=${encodeURIComponent(searchTerm.trim())}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((sug) => { if (active && sug) setSmartSuggest(sug); })
+              .catch(() => {});
+          }
         }
       } catch (err) {
         if (active) {
@@ -173,6 +187,55 @@ const Colleges = () => {
   ]);
 
   useEffect(() => {
+    if (!student || collegesLoading) return;
+    const activeFilters = {
+      ...(filterCountry ? { country: filterCountry } : {}),
+      ...(filterState ? { state: filterState } : {}),
+      ...(filterCity ? { city: filterCity } : {}),
+      ...(filterCourse ? { course: filterCourse } : {}),
+      ...(filterFeeRange ? { feeRange: filterFeeRange } : {}),
+      ...(filterRating ? { rating: filterRating } : {}),
+      ...(filterPlacement ? { placement: filterPlacement } : {}),
+      ...(filterHostel ? { hostel: filterHostel } : {}),
+      ...(filterType ? { type: filterType } : {}),
+      ...(sortBy && sortBy !== 'rating' ? { sortBy } : {}),
+    };
+    if (!searchTerm.trim() && Object.keys(activeFilters).length === 0) return;
+    const sig = JSON.stringify({ q: searchTerm.trim(), activeFilters, page: currentPage });
+    if (lastSearchLogRef.current === sig) return;
+    lastSearchLogRef.current = sig;
+    trackActivity('SEARCH', {
+      pagePath: '/colleges',
+      metadata: { q: searchTerm.trim(), filters: activeFilters, resultsCount: totalColleges },
+    });
+  }, [
+    student,
+    collegesLoading,
+    totalColleges,
+    searchTerm,
+    filterCountry,
+    filterState,
+    filterCity,
+    filterCourse,
+    filterFeeRange,
+    filterRating,
+    filterPlacement,
+    filterHostel,
+    filterType,
+    sortBy,
+    currentPage,
+    trackActivity,
+  ]);
+
+  useEffect(() => {
+    if (student) {
+      setLeadName((p) => p || student.name || '');
+      setLeadPhone((p) => p || student.phone || '');
+      setLeadEmail((p) => p || student.email || '');
+    }
+  }, [student]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [currentPage, filterCountry, filterState, filterCity, filterCourse, filterFeeRange, filterRating, filterPlacement, filterHostel, filterType, sortBy]);
 
@@ -181,15 +244,39 @@ const Colleges = () => {
     : [];
   const totalPages = Math.ceil(totalColleges / itemsPerPage);
 
-  const toggleCompare = (id) => {
+  const toggleCompare = (college) => {
+    const id = typeof college === 'object' ? college.id : college;
     setCompareIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
       if (prev.length >= 3) {
         showToast('You can compare up to 3 colleges at a time.', 'warning');
         return prev;
       }
-      return [...prev, id];
+      const next = [...prev, id];
+      if (student && typeof college === 'object') {
+        trackActivity('COMPARE', {
+          pagePath: '/colleges',
+          collegeId: college.id,
+          collegeName: college.name,
+          metadata: { comparedIds: next },
+        });
+      }
+      return next;
     });
+  };
+
+  const handleBookmarkClick = async (college) => {
+    try {
+      const res = await toggleSaveCollege(college);
+      if (res?.requiresAuth) {
+        showToast('Sign in to your Student account to save colleges!', 'info');
+        navigate('/student/login');
+        return;
+      }
+      showToast(res.saved ? `Saved ${college.name} to your Student Dashboard!` : `Removed ${college.name} from saved colleges.`, res.saved ? 'success' : 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const handleApplySubmit = async (e) => {
@@ -227,7 +314,7 @@ const Colleges = () => {
       <Container className="py-5">
         <Row className="mb-4 align-items-center">
           <Col md={6}>
-            <h2 className="fw-bold text-primary mb-2">Explore Colleges in India</h2>
+            <h2 className="fw-bold text-primary mb-2">{t('exploreColleges')}</h2>
             <p className="text-muted">Live catalog powered directly by our central PostgreSQL database.</p>
           </Col>
           <Col md={6}>
@@ -270,11 +357,11 @@ const Colleges = () => {
           <Col lg={3}>
             <Card className="border-0 shadow-sm p-4 text-dark mb-4">
               <div className="d-flex align-items-center mb-3 text-primary fw-bold">
-                <FaFilter className="me-2" /> Advanced Filters
+                <FaFilter className="me-2" /> {t('advancedFilters')}
               </div>
               <Form>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-semibold text-muted">Keyword Search</Form.Label>
+                  <Form.Label className="small fw-semibold text-muted">{t('keywordSearch')}</Form.Label>
                   <Form.Control
                     size="sm"
                     type="text"
@@ -427,16 +514,29 @@ const Colleges = () => {
                               <Badge bg="warning" text="dark" className="position-absolute shadow" style={{ top: '14px', right: '14px', fontSize: '13px', zIndex: 2 }}>
                                 <FaStar className="me-1 mb-1" />{college.rating}
                               </Badge>
-                              <Button
-                                size="sm"
-                                variant={isSelectedCompare ? 'primary' : 'light'}
-                                className="position-absolute shadow-sm rounded-pill px-2 py-1"
-                                style={{ top: '14px', left: '14px', fontSize: '11px', zIndex: 2 }}
-                                onClick={() => toggleCompare(college.id)}
-                              >
-                                <FaExchangeAlt className="me-1" />
-                                {isSelectedCompare ? 'Added' : 'Compare'}
-                              </Button>
+                              <div className="position-absolute d-flex gap-1" style={{ top: '14px', left: '14px', zIndex: 2 }}>
+                                <Button
+                                  size="sm"
+                                  variant={isSelectedCompare ? 'primary' : 'light'}
+                                  className="shadow-sm rounded-pill px-2 py-1"
+                                  style={{ fontSize: '11px' }}
+                                  onClick={() => toggleCompare(college)}
+                                >
+                                  <FaExchangeAlt className="me-1" />
+                                  {isSelectedCompare ? 'Added' : 'Compare'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant={savedIds.includes(college.id) ? 'danger' : 'light'}
+                                  className="shadow-sm rounded-pill px-2 py-1"
+                                  style={{ fontSize: '11px' }}
+                                  onClick={() => handleBookmarkClick(college)}
+                                  title={savedIds.includes(college.id) ? 'Saved in Student Dashboard' : 'Save college'}
+                                >
+                                  {savedIds.includes(college.id) ? <FaBookmark className="me-1" /> : <FaRegBookmark className="me-1" />}
+                                  {savedIds.includes(college.id) ? t('savedCollege') : t('saveCollege')}
+                                </Button>
+                              </div>
                             </div>
                             <Card.Body className="d-flex flex-column">
                               <div className="mb-2 d-flex flex-wrap gap-1">
@@ -491,11 +591,40 @@ const Colleges = () => {
                   });
                 })()
               ) : (
-                <Col className="text-center py-5">
+                <Col className="text-center py-4">
                   <h4 className="text-muted">No colleges matched your filters.</h4>
-                  <Button variant="outline-primary" className="rounded-pill mt-2" onClick={() => { setLocalSearch(''); setSearchParams(new URLSearchParams()); }}>
+                  <Button variant="outline-primary" className="rounded-pill mt-2 mb-4" onClick={() => { setLocalSearch(''); setSearchParams(new URLSearchParams()); }}>
                     Reset Filters
                   </Button>
+
+                  {smartSuggest && (
+                    <Card className="border-0 shadow-sm p-4 text-start mt-3 bg-white">
+                      <h5 className="fw-bold text-primary mb-2">
+                        <FaMagic className="me-2 text-warning" />
+                        Smart Search Suggestions ({smartSuggest.source === 'gemini' ? 'Gemini AI Fallback' : 'Smart Match Fallback'})
+                      </h5>
+                      {(smartSuggest.suggestedQueries || []).length > 0 && (
+                        <div className="d-flex flex-wrap gap-2 mb-3">
+                          {smartSuggest.suggestedQueries.map((sq, i) => (
+                            <Button key={i} size="sm" variant="outline-primary" className="rounded-pill" onClick={() => updateParam('q', sq)}>
+                              Try: {sq}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                      <Row className="g-3">
+                        {(smartSuggest.colleges || []).map((sc) => (
+                          <Col md={4} key={sc.id}>
+                            <Card className="h-100 border bg-light p-3">
+                              <div className="fw-bold text-primary small">{sc.name}</div>
+                              <div className="text-muted" style={{ fontSize: '12px' }}>{sc.city || sc.location}, {sc.state}</div>
+                              <Link to={`/colleges/${sc.id}`} className="btn btn-sm btn-primary rounded-pill mt-2">View College</Link>
+                            </Card>
+                          </Col>
+                        ))}
+                      </Row>
+                    </Card>
+                  )}
                 </Col>
               )}
             </Row>

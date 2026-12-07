@@ -1,13 +1,15 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { Container, Row, Col, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
 import { FaPhoneAlt, FaEnvelope, FaMapMarkerAlt, FaCheckCircle } from 'react-icons/fa';
 import { CollegeContext } from '../contexts/CollegeContext';
 import { SiteContext } from '../contexts/SiteContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import { useToast } from '../contexts/ToastContext';
 
 const Contact = () => {
   const { submitLead } = useContext(CollegeContext);
   const { siteData } = useContext(SiteContext);
+  const { student } = useContext(StudentAuthContext);
   const { showToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -20,6 +22,18 @@ const Contact = () => {
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (student) {
+      setFormData((prev) => ({
+        ...prev,
+        name: prev.name || student.name || '',
+        phone: prev.phone || student.phone || '',
+        email: prev.email || student.email || '',
+        course: prev.course || student.targetCourse || '',
+      }));
+    }
+  }, [student]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

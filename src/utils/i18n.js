@@ -1,222 +1,176 @@
-import { useCallback } from 'react';
+import React, { createContext, useState, useContext, useCallback } from 'react';
 
-const translations = {
-  // Admin translations
-  adminLogin: "Admin Login",
-  enterCredentials: "Please enter your credentials to access the admin center",
-  invalidCredentials: "Invalid username or password.",
-  username: "Username",
-  password: "Password",
-  login: "Login",
-  blog: "Blog",
-  compare: "Compare",
-  manageColleges: "Manage Colleges",
-  addOrEditCollegesInfo: "Add or edit colleges information",
-  name: "Name",
-  shortName: "Short Name",
-  type: "Type",
-  rating: "Rating",
-  ranking: "Ranking",
-  actions: "Actions",
-  noCollegesFound: "No colleges found. Add one!",
-  nameRequired: "Name*",
-  shortNameRequired: "Short Name*",
-  about: "About",
-  districtCityRequired: "District/City*",
-  selectCity: "Select City",
-  mapUrl: "Map URL",
-  addressRequired: "Address*",
-  brochureLink: "Brochure Link",
-  established: "Established",
-  typeRequired: "Type*",
-  government: "Government",
-  private: "Private",
-  autonomous: "Autonomous",
-  publicPrivate: "Public-Private",
-  online: "Online",
-  fullTime: "Full Time",
-  stateRequired: "State*",
-  selectState: "Select State",
-  affiliation: "Affiliation",
-  specializationsRequired: "Specializations*",
-  applyNowLink: "Apply Now Link",
-  highlights: "Highlights",
-  addHighlights: "Add Highlights",
-  topRecruiters: "Top Recruiters",
-  addTopRecruiters: "Add Top Recruiters",
-  addAdmissionProcess: "Add Admission Process",
-  courses: "Courses ",
-  coursesPrompt: "(at least one course is required)",
-  mba: "MBA",
-  mbbs: "MBBS",
-  bfa: "BFA",
-  pgdm: "PGDM",
-  addCourse: "Add Course",
-  website: "Website",
-  facebook: "Facebook",
-  instagram: "Instagram",
-  linkedin: "LinkedIn",
-  mainImageUrlRequired: "Main Image URL*",
-  siteSettings: "Site Settings",
-  headerMegaMenuTabs: "Header Mega Menu Tabs (comma separated)",
-  mbaTabs: "MBA Tabs",
-  engineeringTabs: "Engineering Tabs",
-  medicalTabs: "Medical Tabs",
-  designTabs: "Design Tabs",
-  moreSarkariTabs: "More (Sarkari) Tabs",
-  studyAbroadTabs: "Study Abroad Tabs",
-  counselingTabs: "Counseling Tabs",
-  onlineTabs: "Online Tabs",
-  footerSettings: "Footer Settings",
-  description: "Description",
-  contactInfo: "Contact Info",
-  address: "Address",
-  phone: "Phone",
-  email: "Email",
-  socialLinks: "Social Links",
-  twitter: "Twitter",
-  saveSettings: "Save Settings",
-  bulkUploadColleges: "Bulk Upload Colleges",
-  bulkUploadPrompt: "Upload an Excel (.xlsx or .xls) file to add multiple colleges at once. \n        Please make sure your Excel file matches the required format.",
-  selectExcelFile: "Select Excel File",
-  confirmDeleteCollege: "Are you sure you want to delete this college?",
-  bulkUploadWarning: "Warning: You are uploading {count} colleges. This may exceed browser storage. For large files, please contact developers to import via script.",
-  collegesAddedSuccessfully: "{count} colleges added successfully!",
-  logoAlt: "logo",
-  adminPanel: "Admin Panel",
-  dashboard: "Dashboard",
-  bulkUpload: "Bulk Upload",
-  blogManager: "Blog Manager",
-  contact: "Contact",
-  addCollegeBtn: "Add College",
-  searchPlaceholder: "Search by name or shortname",
-  editBasicInfo: "Edit Basic Information",
-  basicInfo: "Basic Information",
-  collegeNamePlaceholder: "College Name",
-  mapUrlPlaceholder: "Map URL",
-  specializationsPlaceholder: "HR, Marketing, Finance...",
-  urlPlaceholder: "https://",
-  btech: "B.Tech",
-  bsc: "B.Sc",
-  bcom: "B.Com",
-  ba: "B.A",
-  durationPlaceholder: "Duration",
-  feePlaceholder: "Fee (Lakhs)",
-  eligibilityPlaceholder: "Eligibility",
-  rankingPlaceholder: "Ranking",
-  mainAlt: "Main",
-  updateCollege: "Update College",
-  saveCollege: "Save College",
-  downloadSampleExcel: "Download Sample Excel Format",
-  uploadAndImport: "Upload and Import",
-  selectFileFirst: "Please select a file first.",
-  errorParsingExcel: "Error parsing Excel file. Please ensure it's in the correct format.",
+const translationsEn = {
+  // Navigation & Global
+  home: 'Home',
+  allColleges: 'All Colleges',
+  exploreColleges: 'Explore Colleges in India',
+  searchPlaceholderHeader: 'Search Colleges, Courses, Exams, QnA, & Articles',
+  searchBtn: 'Search',
+  studentLogin: 'Student Login',
+  studentRegister: 'Register',
+  myDashboard: 'My Dashboard',
+  logout: 'Logout',
+  adminCrm: 'Admin CRM',
+  adminCrmLogin: 'Admin CRM Login',
 
-  // CollegeDetail translations
-  collegeNotFound: "College Not Found",
-  applyAdmission: "Apply for Admission",
-  overview: "Overview",
-  coursesFees: "Courses & Fees",
-  admissions: "Admissions",
-  placements: "Placements",
-  reviews: "Reviews",
-  facilities: "Facilities",
-  gallery: "Gallery",
-  aboutWithSpace: "About ",
-  location: "Location",
-  state: "State",
-  coursesFeesStructure: "Courses & Fees Structure",
-  program: "Program",
-  duration: "Duration",
-  totalFeesApprox: "Total Fees (Approx)",
-  eligibility: "Eligibility",
-  action: "Action",
-  enquire: "Enquire",
-  courseDetailsUpdating: "Course details being updated. Please contact the college directly.",
-  highestPackage: "Highest Package",
-  placementDrive2025: "Placement Drive 2025",
-  averagePackage: "Average Package",
-  studentReviews: "Student Reviews",
-  basedOn: "Based on ",
-  excellentFaculty: "Excellent Faculty and Campus Life ",
-  updatedNov2025: "Updated Nov 2025",
-  campusInfrastructureModern: "The campus infrastructure is modern and the faculty supports students in every aspect of their education.",
-  loadMoreReviews: "Load More Reviews",
-  campusFacilities: "Campus Facilities",
-  admissionDetails: "Admission Details",
-  admissionProcessColon: "Admission Process:",
-  visitOfficialWebsite: "Visit the official college website or apply via the national counseling portal.",
-  verifyEligibility: "Verify eligibility based on the marks in the latest qualifying examination.",
-  submitRequiredDocs: "Submit required documents including ID proof, marks card, and entrance test score.",
-  attendCounseling: "Attend the counseling rounds / interview if applicable.",
-  campusGallery: "Campus Gallery",
-  galleryPlaceholder: "Gallery placeholder...",
-  socialProfiles: "Social Profiles",
-  locationMapApi: "Location Map (API Sync)",
-  needAdmissionHelp: "Need Admission Help?",
-  connectExpertCounselors: "Connect with our expert counselors for free guidance.",
-  requestCallback: "Request Callback",
-  syncingApiData: "Syncing API Data...",
-  searchMoreDetails: "Search More Details",
-  aboutCollege: "About {name}",
-  aiGeneratingOverview: "AI Generating Overview in 0.3s...",
-  aiGenerated: "AI Generated",
-  top100: "Top 100",
-  na: "N/A",
-  placementRecord: "Placement Record",
-  aiFetchingPlacements: "AI Fetching Placements info in 0.3s...",
-  aiReport: "AI Report",
-  verified: "Verified",
-  basedOnReviews: "Based on {count} Verified Reviews",
-  library: "Library",
-  hostels: "Hostels",
-  sportsComplex: "Sports Complex",
-  itInfrastructure: "IT Infrastructure",
-  cafeteria: "Cafeteria",
-  medCenter: "Med Center",
-  aiExploringFacilities: "AI Exploring Campus Facilities...",
-  aiVirtualTourNotes: "AI Virtual Tour Notes",
-  entranceExamsAccepted: "Entrance Exams Accepted:",
-  contactInstitute: "Contact Institute",
-  notAvailable: "Not Available",
-  fb: "FB",
-  ig: "IG",
-  li: "LI",
-  initializingMaps: "Initializing Maps API...",
-  fetchingLiveMap: "Fetching Live Map...",
-  openInGoogleMaps: "Open in Google Maps",
-  yourNamePlaceholder: "Your Name",
-  phoneNumberPlaceholder: "Phone Number",
-  emailAddressPlaceholder: "Email Address",
-  defaultEligibility: "10+2 with 50%",
-  defaultHighestPackage: "₹ 15 LPA",
-  defaultAveragePackage: "₹ 6 LPA",
-  defaultPlacementRate: "90%"
+  // Home Page
+  heroSearchPlaceholder: 'Search Colleges, Courses, Exams, City or State...',
+  popularCollegesTitle: 'Popular Colleges in India',
+  popularCollegesSub: 'Explore top-ranked institutions synced live from our central database.',
+  viewAllColleges: 'View All Colleges',
+  trendingCoursesTitle: 'Trending Courses',
+  upcomingExamsTitle: 'Upcoming Exams',
+  needGuidanceTitle: 'Need Admission Guidance?',
+  compareColleges: 'Compare Colleges',
+  requestCallback: 'Request Callback',
+  viewRankings: 'View 2026 Rankings',
+  viewDetails: 'View Details',
+  viewInfo: 'View Info',
+  applyNow: 'Apply Now',
+
+  // Colleges Filters
+  advancedFilters: 'Advanced Filters',
+  keywordSearch: 'Keyword Search',
+  countryLabel: 'Country',
+  stateLabel: 'State / Province',
+  cityLabel: 'City',
+  courseStreamLabel: 'Course / Stream',
+  annualFeesLabel: 'Annual Fees',
+  avgPackageLabel: 'Average Package',
+  hostelLabel: 'Hostel',
+  ownershipTypeLabel: 'Ownership Type',
+  minRatingLabel: 'Minimum Rating',
+  clearAllFilters: 'Clear All Filters',
+  sortByLabel: 'Sort By:',
+  collegesFoundLabel: 'Colleges Found',
+  saveCollege: 'Save',
+  savedCollege: 'Saved',
+
+  // CollegeDetail tabs (8 tabs)
+  collegeNotFound: 'College Not Found',
+  applyAdmission: 'Apply / Enquire Now',
+  overview: 'Overview',
+  coursesFees: 'Courses & Fees',
+  admissions: 'Admissions',
+  placements: 'Placements',
+  reviews: 'Reviews',
+  facilities: 'Facilities',
+  gallery: 'Gallery',
+  scholarshipsCutoffs: 'Scholarships & Cutoffs',
+  highestPackage: 'Highest Package',
+  averagePackage: 'Average Package',
+  needAdmissionHelp: 'Need Admission Help?',
+  contactInstitute: 'Contact Institute',
+};
+
+const translationsHi = {
+  home: 'होम',
+  allColleges: 'सभी कॉलेज',
+  exploreColleges: 'भारत के शीर्ष कॉलेज खोजें',
+  searchPlaceholderHeader: 'कॉलेज, कोर्स, परीक्षा, प्रश्नोत्तर और लेख खोजें',
+  searchBtn: 'खोजें',
+  studentLogin: 'छात्र लॉगिन',
+  studentRegister: 'पंजीकरण',
+  myDashboard: 'मेरा डैशबोर्ड',
+  logout: 'लॉगआउट',
+  adminCrm: 'एडमिन CRM',
+  adminCrmLogin: 'एडमिन CRM लॉगिन',
+
+  heroSearchPlaceholder: 'कॉलेज, कोर्स, परीक्षा, शहर या राज्य खोजें...',
+  popularCollegesTitle: 'भारत के प्रमुख कॉलेज',
+  popularCollegesSub: 'हमारे लाइव डेटाबेस से सिंक किए गए शीर्ष संस्थानों को देखें।',
+  viewAllColleges: 'सभी कॉलेज देखें',
+  trendingCoursesTitle: 'प्रमुख कोर्स',
+  upcomingExamsTitle: 'आगामी प्रवेश परीक्षाएँ',
+  needGuidanceTitle: 'प्रवेश मार्गदर्शन चाहिए?',
+  compareColleges: 'कॉलेज तुलना करें',
+  requestCallback: 'कॉल बैक का अनुरोध करें',
+  viewRankings: '2026 रैंकिंग देखें',
+  viewDetails: 'विवरण देखें',
+  viewInfo: 'जानकारी देखें',
+  applyNow: 'आवेदन करें',
+
+  advancedFilters: 'फ़िल्टर विकल्प',
+  keywordSearch: 'कीवर्ड खोज',
+  countryLabel: 'देश',
+  stateLabel: 'राज्य',
+  cityLabel: 'शहर',
+  courseStreamLabel: 'कोर्स / स्ट्रीम',
+  annualFeesLabel: 'वार्षिक शुल्क',
+  avgPackageLabel: 'औसत पैकेज',
+  hostelLabel: 'हॉस्टल सुविधा',
+  ownershipTypeLabel: 'संस्थान प्रकार',
+  minRatingLabel: 'न्यूनतम रेटिंग',
+  clearAllFilters: 'सभी फ़िल्टर साफ़ करें',
+  sortByLabel: 'क्रमबद्ध करें:',
+  collegesFoundLabel: 'कॉलेज मिले',
+  saveCollege: 'सहेजें',
+  savedCollege: 'सहेजा गया',
+
+  collegeNotFound: 'कॉलेज नहीं मिला',
+  applyAdmission: 'प्रवेश के लिए पूछताछ करें',
+  overview: 'अवलोकन',
+  coursesFees: 'कोर्स और शुल्क',
+  admissions: 'प्रवेश प्रक्रिया',
+  placements: 'प्लेसमेंट',
+  reviews: 'छात्र समीक्षाएँ',
+  facilities: 'सुविधाएँ',
+  gallery: 'गैलरी',
+  scholarshipsCutoffs: 'छात्रवृत्ति व कटऑफ',
+  highestPackage: 'उच्चतम पैकेज',
+  averagePackage: 'औसत पैकेज',
+  needAdmissionHelp: 'प्रवेश सहायता चाहिए?',
+  contactInstitute: 'संस्थान संपर्क',
+};
+
+const LanguageContext = createContext({
+  lang: 'en',
+  toggleLang: () => {},
+  setLang: () => {},
+});
+
+export const LanguageProvider = ({ children }) => {
+  const [lang, setLang] = useState('en');
+  const toggleLang = useCallback(() => {
+    setLang((prev) => (prev === 'en' ? 'hi' : 'en'));
+  }, []);
+
+  return React.createElement(
+    LanguageContext.Provider,
+    { value: { lang, toggleLang, setLang } },
+    children
+  );
 };
 
 export const useTranslation = () => {
-  const t = useCallback((key, defaultValueOrOptions, options) => {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-      return typeof defaultValueOrOptions === 'string' ? defaultValueOrOptions : key;
-    }
+  const { lang, toggleLang, setLang } = useContext(LanguageContext);
 
-    let text = Reflect.get(translations, key);
-    let defaultValue = typeof defaultValueOrOptions === 'string' ? defaultValueOrOptions : undefined;
-    let vars = typeof defaultValueOrOptions === 'object' ? defaultValueOrOptions : options;
+  const t = useCallback(
+    (key, defaultValueOrOptions, options) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return typeof defaultValueOrOptions === 'string' ? defaultValueOrOptions : key;
+      }
 
-    if (text === undefined) {
-      text = defaultValue !== undefined ? defaultValue : key;
-    }
+      const dict = lang === 'hi' ? translationsHi : translationsEn;
+      let text = Reflect.get(dict, key) ?? Reflect.get(translationsEn, key);
+      const defaultValue = typeof defaultValueOrOptions === 'string' ? defaultValueOrOptions : undefined;
+      const vars = typeof defaultValueOrOptions === 'object' ? defaultValueOrOptions : options;
 
-    if (vars) {
-      Object.keys(vars).forEach(k => {
-        text = text.replace(new RegExp(`{${k}}`, 'g'), vars[k]);
-      });
-    }
+      if (text === undefined) {
+        text = defaultValue !== undefined ? defaultValue : key;
+      }
 
-    return text;
-  }, []);
+      if (vars && typeof text === 'string') {
+        Object.keys(vars).forEach((k) => {
+          text = text.replace(new RegExp(`{${k}}`, 'g'), vars[k]);
+        });
+      }
 
-  return { t };
+      return text;
+    },
+    [lang]
+  );
+
+  return { t, lang, toggleLang, setLang };
 };
-

@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FaUniversity, FaBookOpen, FaStar, FaChevronRight } from 'react-icons/fa';
 import { CollegeContext } from '../contexts/CollegeContext';
 import { SiteContext } from '../contexts/SiteContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
+import { useTranslation } from '../utils/i18n';
 import CollegeImg from '../components/CollegeImg';
 
 const fadeInUp = {
@@ -15,6 +17,8 @@ const fadeInUp = {
 const Home = () => {
   const { featuredColleges, exams, systemStats, fetchCoursesCatalog, loading } = useContext(CollegeContext);
   const { siteData } = useContext(SiteContext);
+  const { student, trackActivity } = useContext(StudentAuthContext);
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [trendingCourses, setTrendingCourses] = useState([]);
@@ -34,6 +38,12 @@ const Home = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
+      if (student) {
+        trackActivity('SEARCH', {
+          pagePath: '/colleges',
+          metadata: { q: searchQuery.trim(), filters: {}, source: 'home_hero' },
+        });
+      }
       navigate(`/colleges?q=${encodeURIComponent(searchQuery.trim())}`);
     } else {
       navigate('/colleges');
@@ -68,11 +78,11 @@ const Home = () => {
             <form onSubmit={handleSearch} className="hero-search-wrapper w-100">
               <input
                 type="text"
-                placeholder="Search Colleges, Courses, Exams, City or State..."
+                placeholder={t('heroSearchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <button type="submit" className="btn-search-orange">Search</button>
+              <button type="submit" className="btn-search-orange">{t('searchBtn')}</button>
             </form>
           </motion.div>
         </Container>
@@ -82,8 +92,8 @@ const Home = () => {
       <section className="py-5 bg-white">
         <Container>
           <div className="section-title">
-            <h2>Popular Colleges in India</h2>
-            <p>Explore top-ranked institutions synced live from our central database.</p>
+            <h2>{t('popularCollegesTitle')}</h2>
+            <p>{t('popularCollegesSub')}</p>
           </div>
           <Row className="g-4">
             {loading ? (

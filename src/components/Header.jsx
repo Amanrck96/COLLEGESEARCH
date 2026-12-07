@@ -1,9 +1,11 @@
 import React, { useState, useContext } from 'react';
-import { Navbar, Nav, Container, Form, Button, InputGroup, Row, Col, Modal } from 'react-bootstrap';
+import { Navbar, Nav, Container, Form, Button, InputGroup, Row, Col, Badge } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaAngleRight } from 'react-icons/fa';
+import { FaAngleRight, FaGlobeAsia, FaUserGraduate } from 'react-icons/fa';
 import { SiteContext } from '../contexts/SiteContext';
 import { AuthContext } from '../contexts/AuthContext';
+import { StudentAuthContext } from '../contexts/StudentAuthContext';
+import { useTranslation } from '../utils/i18n';
 import { navData } from '../data/navData';
 
 const Header = () => {
@@ -11,6 +13,8 @@ const Header = () => {
   const { mbaTabs, engTabs, medTabs, desTabs, moreTabs, studyTabs, counselingTabs, onlineTabs } = siteData.header;
 
   const { currentUser, handleLogout } = useContext(AuthContext);
+  const { student, logoutStudent, trackActivity } = useContext(StudentAuthContext);
+  const { t, lang, toggleLang } = useTranslation();
   const navigate = useNavigate();
   const [headerSearch, setHeaderSearch] = useState('');
 
@@ -33,12 +37,18 @@ const Header = () => {
             <span style={{color: '#f26822'}}>compass</span>
           </Link>
 
-          <div className="flex-grow-1 ms-5 me-5">
+          <div className="flex-grow-1 ms-4 me-4">
             <Form
               className="d-flex mx-auto"
-              style={{ maxWidth: '800px' }}
+              style={{ maxWidth: '720px' }}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (headerSearch.trim() && student) {
+                  trackActivity('SEARCH', {
+                    pagePath: '/colleges',
+                    metadata: { q: headerSearch.trim(), filters: {}, source: 'header' },
+                  });
+                }
                 navigate(headerSearch.trim() ? `/colleges?q=${encodeURIComponent(headerSearch.trim())}` : '/colleges');
               }}
             >
@@ -46,17 +56,30 @@ const Header = () => {
                 <Form.Control
                   name="q"
                   type="search"
-                  placeholder="Search Colleges, Courses, Exams, QnA, & Articles"
+                  placeholder={t('searchPlaceholderHeader')}
                   className="border-0 rounded-0"
                   style={{ boxShadow: 'none', padding: '12px 20px' }}
                   value={headerSearch}
                   onChange={(e) => setHeaderSearch(e.target.value)}
                 />
-                <Button type="submit" className="btn-search-orange rounded-0" style={{padding: '0 40px'}}>
-                  Search
+                <Button type="submit" className="btn-search-orange rounded-0" style={{ padding: '0 32px' }}>
+                  {t('searchBtn')}
                 </Button>
               </InputGroup>
             </Form>
+          </div>
+
+          <div className="d-flex align-items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline-light"
+              data-testid="lang-toggle"
+              className="rounded-pill px-3 fw-bold"
+              onClick={toggleLang}
+              title="Switch English / Hindi"
+            >
+              <FaGlobeAsia className="me-1" /> {lang === 'en' ? 'हिंदी' : 'EN'}
+            </Button>
           </div>
         </Container>
       </div>
@@ -402,17 +425,58 @@ const Header = () => {
               </div>
             </Nav>
             
-            <Nav className="ms-auto align-items-lg-center">
-              {currentUser ? (
+            <Nav className="ms-auto align-items-lg-center gap-2">
+              <Button
+                size="sm"
+                variant="outline-light"
+                className="d-lg-none rounded-pill px-2 fw-bold my-1"
+                onClick={toggleLang}
+              >
+                {lang === 'en' ? 'हिंदी' : 'EN'}
+              </Button>
+
+              {student ? (
                 <>
-                  <span className="text-white-50 me-3 small">
-                    Logged in: <strong className="text-white">{currentUser.name}</strong> (<span className="text-warning fw-bold">{currentUser.role.toUpperCase()}</span>)
-                  </span>
-                  <Nav.Link as={Link} to="/admin" className="btn btn-sm btn-warning text-dark fw-bold me-3 px-3 py-1 rounded-pill" style={{fontSize:'13px'}}>⚙️ Admin CRM</Nav.Link>
-                  <Button variant="danger" size="sm" className="rounded-pill px-3 py-1 fw-bold" style={{fontSize:'13px', border: 'none'}} onClick={handleLogout}>Logout</Button>
+                  <Nav.Link as={Link} to="/student/dashboard" className="btn btn-sm btn-light text-primary fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
+                    <FaUserGraduate className="me-1" /> {student.name} <Badge bg="primary" className="ms-1">{student.studentCode}</Badge>
+                  </Nav.Link>
+                  <Button
+                    variant="outline-light"
+                    size="sm"
+                    className="rounded-pill px-2 py-1"
+                    style={{ fontSize: '12px' }}
+                    onClick={logoutStudent}
+                  >
+                    {t('logout')}
+                  </Button>
                 </>
               ) : (
-                <Button variant="link" as={Link} to="/admin" className="text-white fw-bold me-3 text-capitalize text-decoration-none" style={{fontSize:'14px'}}>Admin CRM Login</Button>
+                <>
+                  <Nav.Link as={Link} to="/student/login" className="text-white fw-semibold px-2" style={{ fontSize: '13px' }}>
+                    {t('studentLogin')}
+                  </Nav.Link>
+                  <Nav.Link as={Link} to="/student/register" className="btn btn-sm btn-outline-warning text-warning fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
+                    {t('studentRegister')}
+                  </Nav.Link>
+                </>
+              )}
+
+              {currentUser ? (
+                <>
+                  <span className="text-white-50 me-1 small d-none d-xl-inline">
+                    <strong className="text-white">{currentUser.name}</strong> (<span className="text-warning fw-bold">{currentUser.role.toUpperCase()}</span>)
+                  </span>
+                  <Nav.Link as={Link} to="/admin" className="btn btn-sm btn-warning text-dark fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
+                    ⚙️ {t('adminCrm')}
+                  </Nav.Link>
+                  <Button variant="danger" size="sm" className="rounded-pill px-3 py-1 fw-bold" style={{ fontSize: '12px', border: 'none' }} onClick={handleLogout}>
+                    {t('logout')}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="link" as={Link} to="/admin" className="text-white-50 fw-semibold text-decoration-none px-2" style={{ fontSize: '12px' }}>
+                  {t('adminCrmLogin')}
+                </Button>
               )}
             </Nav>
           </Navbar.Collapse>

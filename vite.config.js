@@ -15,6 +15,9 @@ function vercelApiDevPlugin() {
           if (pathname === '/api/health') {
             pathname = '/api/stats';
             urlObj.searchParams.set('health', '1');
+          } else if (pathname === '/api/audit-logs') {
+            pathname = '/api/stats';
+            urlObj.searchParams.set('auditLogs', '1');
           }
 
           const rel = pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');

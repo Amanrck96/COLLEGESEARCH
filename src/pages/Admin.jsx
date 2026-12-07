@@ -9,6 +9,7 @@ import { useToast } from '../contexts/ToastContext';
 
 import DashboardTab from '../components/admin/DashboardTab';
 import LeadsTab from '../components/admin/LeadsTab';
+import StudentsTab from '../components/admin/StudentsTab';
 import CollegesTab from '../components/admin/CollegesTab';
 import ExcelSyncTab from '../components/admin/ExcelSyncTab';
 import { ReviewsModerationTab, ExamsManagerTab, SystemSettingsTab } from '../components/admin/ReviewsExamsTab';
@@ -159,6 +160,7 @@ const Admin = () => {
             <Nav className="flex-column nav-pills gap-1">
               {[
                 { id: 'dashboard', label: '📊 Dashboard' },
+                { id: 'students', label: `🎓 Students (${systemStats.totalStudents ?? 0})` },
                 { id: 'leads', label: `📩 Leads (${systemStats.totalLeads ?? 0})` },
                 { id: 'colleges', label: `🏫 Colleges (${systemStats.totalColleges ?? 0})` },
                 { id: 'excel', label: '📁 Excel & Auto Sync' },
@@ -188,6 +190,15 @@ const Admin = () => {
               auditLogs={auditLogs}
               onRefresh={refreshAllAdminData}
               onSwitchTab={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'students' && (
+            <StudentsTab
+              buildFetchOpts={buildFetchOpts}
+              canEdit={hasRole('OPERATOR')}
+              showToast={showToast}
+              onMutated={refreshAllAdminData}
             />
           )}
 

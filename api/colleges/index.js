@@ -186,6 +186,92 @@ async function handleGetCoursesCatalog(res) {
   });
 }
 
+async function handleAiSearchSuggest(req, res) {
+  const rawQ = String(req.query?.q || '').trim();
+  const baseTokens = rawQ
+    .toLowerCase()
+    .replace(/[^\w\s.]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
+
+  let geminiKeywords = [];
+  let aiSource = 'smart-fallback';
+  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '';
+
+  if (apiKey && rawQ.length >= 3) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const prompt = `Extract 3 concise Indian college search phrases (city, course, exam, or institute type) from this query as a plain JSON array of strings only: "${rawQ.replace(/"/g, '')}"`;
+      const gRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        }
+      );
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const jsonMatch = text.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (Array.isArray(parsed)) {
+            geminiKeywords = parsed.map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
+            if (geminiKeywords.length > 0) aiSource = 'gemini';
+          }
+        }
+      }
+    } catch {
+      // Fallback gracefully when Gemini quota/network unavailable
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const allSearchTokens = Array.from(
+    new Set([
+      ...baseTokens.flatMap((t) => expandSearchToken(t)),
+      ...geminiKeywords.flatMap((phrase) =>
+        phrase.toLowerCase().split(/\s+/).filter((t) => t.length > 2 && !STOP_WORDS.has(t))
+      ),
+    ])
+  ).slice(0, 6);
+
+  let suggestions = [];
+  if (allSearchTokens.length > 0) {
+    const params = [];
+    const orClauses = allSearchTokens.map((tok, i) => {
+      params.push(`%${tok}%`);
+      return `LOWER(CONCAT_WS(' ', name, city, state, type, exams_accepted, courses::text)) LIKE $${i + 1}`;
+    });
+    const { rows } = await query(
+      `SELECT * FROM colleges
+       WHERE is_active = TRUE AND published = TRUE AND (${orClauses.join(' OR ')})
+       ORDER BY rating DESC, ranking ASC
+       LIMIT 6`,
+      params
+    );
+    suggestions = rows.map((r) => serializeCollege(r));
+  }
+
+  if (suggestions.length === 0) {
+    const { rows } = await query(
+      `SELECT * FROM colleges WHERE is_active = TRUE AND published = TRUE ORDER BY featured DESC, ranking ASC LIMIT 6`
+    );
+    suggestions = rows.map((r) => serializeCollege(r));
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json({
+    source: aiSource,
+    suggestedQueries: geminiKeywords.length > 0 ? geminiKeywords : baseTokens.slice(0, 3),
+    colleges: suggestions,
+  });
+}
+
 export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
@@ -212,6 +298,7 @@ export default async function handler(req, res) {
 
       if (mode === 'filters') return handleGetFilters(res);
       if (mode === 'courses') return handleGetCoursesCatalog(res);
+      if (mode === 'suggest') return handleAiSearchSuggest(req, res);
 
       // Compare endpoint / specific IDs batch lookup
       if (ids) {

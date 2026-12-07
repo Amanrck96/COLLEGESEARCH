@@ -1,6 +1,6 @@
 import React from 'react';
 import { Row, Col, Card, Badge, Button, ListGroup } from 'react-bootstrap';
-import { FaSchool, FaUserGraduate, FaClock, FaExclamationTriangle, FaSyncAlt, FaFileExcel } from 'react-icons/fa';
+import { FaSchool, FaUserGraduate, FaClock, FaExclamationTriangle, FaSyncAlt, FaFileExcel, FaSearch, FaFire } from 'react-icons/fa';
 
 const DashboardTab = ({ stats, auditLogs, onRefresh, onSwitchTab }) => {
   const leadsByStatus = stats.leadsByStatus || { New: 0, Contacted: 0, Interested: 0, Closed: 0 };
@@ -131,6 +131,68 @@ const DashboardTab = ({ stats, auditLogs, onRefresh, onSwitchTab }) => {
                 <div className="text-muted small py-3">No recent activity logged yet.</div>
               )}
             </div>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Student Activity & Search Analytics (all from DB) */}
+      <Row className="g-3 mt-3">
+        <Col md={4}>
+          <Card className="border-0 shadow-sm p-3 h-100 border-start border-4 border-dark">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <div className="text-muted small fw-semibold">REGISTERED STUDENTS</div>
+                <h2 className="fw-bold text-dark mb-0">{Number(stats.totalStudents || 0).toLocaleString()}</h2>
+                <div className="small mt-1">
+                  <Badge bg="success" className="me-1">+{Number(stats.newStudentsToday || 0)} New Today</Badge>
+                  <Badge bg="warning" text="dark">{Number(stats.activeStudentsNow || 0)} Active Now (15m)</Badge>
+                </div>
+              </div>
+              <FaUserGraduate size={28} className="text-dark opacity-50" />
+            </div>
+            <Button size="sm" variant="outline-dark" className="mt-2 rounded-pill" onClick={() => onSwitchTab('students')}>
+              Open Students CRM →
+            </Button>
+          </Card>
+        </Col>
+
+        <Col md={4}>
+          <Card className="border-0 shadow-sm p-3 h-100">
+            <h6 className="fw-bold text-primary mb-2 small">
+              <FaFire className="me-1 text-warning" />Most Searched / Viewed Colleges
+            </h6>
+            <ListGroup variant="flush" className="small">
+              {(stats.mostSearchedColleges || []).length > 0 ? (
+                stats.mostSearchedColleges.map((c, idx) => (
+                  <ListGroup.Item key={idx} className="px-0 py-1 d-flex justify-content-between">
+                    <span className="text-truncate me-2">{c.college_name}</span>
+                    <Badge bg="light" text="dark" className="border">{c.hits} hits</Badge>
+                  </ListGroup.Item>
+                ))
+              ) : (
+                <div className="text-muted py-2">No tracked college hits yet.</div>
+              )}
+            </ListGroup>
+          </Card>
+        </Col>
+
+        <Col md={4}>
+          <Card className="border-0 shadow-sm p-3 h-100">
+            <h6 className="fw-bold text-primary mb-2 small">
+              <FaSearch className="me-1 text-info" />Most Searched Keywords / Filters
+            </h6>
+            <ListGroup variant="flush" className="small">
+              {(stats.mostSearchedKeywords || []).length > 0 ? (
+                stats.mostSearchedKeywords.map((k, idx) => (
+                  <ListGroup.Item key={idx} className="px-0 py-1 d-flex justify-content-between">
+                    <span className="text-truncate me-2">{k.term}</span>
+                    <Badge bg="info" text="dark">{k.hits} searches</Badge>
+                  </ListGroup.Item>
+                ))
+              ) : (
+                <div className="text-muted py-2">No student search history yet.</div>
+              )}
+            </ListGroup>
           </Card>
         </Col>
       </Row>
