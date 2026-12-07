@@ -1,5 +1,19 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/sync-sheets",
+      "schedule": "0 * * * *"
+    }
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/health",
+      "destination": "/api/stats?health=1"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|uploads/|favicon\\.svg|icons\\.svg|robots\\.txt|sitemap\\.xml).*)",
+      "destination": "/index.html"
+    }
   ]
 }

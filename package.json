@@ -1,20 +1,24 @@
 {
   "name": "collegesearch",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node dev.js",
+    "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:seed": "node db/seed.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^0.27.3",
+    "bcryptjs": "^2.4.3",
     "bootstrap": "^5.3.8",
-    "cheerio": "^1.2.0",
     "country-state-city": "^3.2.1",
+    "dotenv": "^16.4.7",
     "framer-motion": "^12.38.0",
-    "jimp": "^0.22.12",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
     "react": "^19.2.4",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.2.4",

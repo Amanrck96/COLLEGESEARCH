@@ -1,6 +1,6 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext } from 'react';
 import { Navbar, Nav, Container, Form, Button, InputGroup, Row, Col, Modal } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FaAngleRight } from 'react-icons/fa';
 import { SiteContext } from '../contexts/SiteContext';
 import { AuthContext } from '../contexts/AuthContext';
@@ -11,6 +11,8 @@ const Header = () => {
   const { mbaTabs, engTabs, medTabs, desTabs, moreTabs, studyTabs, counselingTabs, onlineTabs } = siteData.header;
 
   const { currentUser, handleLogout } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const [headerSearch, setHeaderSearch] = useState('');
 
   const [activeMbaTab, setActiveMbaTab] = useState(mbaTabs[0] || '');
   const [activeEngTab, setActiveEngTab] = useState(engTabs[0] || '');
@@ -20,16 +22,6 @@ const Header = () => {
   const [activeStudyTab, setActiveStudyTab] = useState(studyTabs[0] || '');
   const [activeCounselingTab, setActiveCounselingTab] = useState(counselingTabs[0] || '');
   const [activeOnlineTab, setActiveOnlineTab] = useState(onlineTabs[0] || '');
-
-  // Fix #18: Use useEffect instead of calling setState directly in the render body
-  useEffect(() => { if (mbaTabs.length) setActiveMbaTab(mbaTabs[0]); }, [mbaTabs]);
-  useEffect(() => { if (engTabs.length) setActiveEngTab(engTabs[0]); }, [engTabs]);
-  useEffect(() => { if (medTabs.length) setActiveMedTab(medTabs[0]); }, [medTabs]);
-  useEffect(() => { if (desTabs.length) setActiveDesTab(desTabs[0]); }, [desTabs]);
-  useEffect(() => { if (moreTabs.length) setActiveMoreTab(moreTabs[0]); }, [moreTabs]);
-  useEffect(() => { if (studyTabs.length) setActiveStudyTab(studyTabs[0]); }, [studyTabs]);
-  useEffect(() => { if (counselingTabs.length) setActiveCounselingTab(counselingTabs[0]); }, [counselingTabs]);
-  useEffect(() => { if (onlineTabs.length) setActiveOnlineTab(onlineTabs[0]); }, [onlineTabs]);
 
   return (
     <div className="custom-header-wrapper">
@@ -42,7 +34,14 @@ const Header = () => {
           </Link>
 
           <div className="flex-grow-1 ms-5 me-5">
-            <Form className="d-flex mx-auto" style={{ maxWidth: '800px' }} action="/colleges" method="get">
+            <Form
+              className="d-flex mx-auto"
+              style={{ maxWidth: '800px' }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigate(headerSearch.trim() ? `/colleges?q=${encodeURIComponent(headerSearch.trim())}` : '/colleges');
+              }}
+            >
               <InputGroup>
                 <Form.Control
                   name="q"
@@ -50,6 +49,8 @@ const Header = () => {
                   placeholder="Search Colleges, Courses, Exams, QnA, & Articles"
                   className="border-0 rounded-0"
                   style={{ boxShadow: 'none', padding: '12px 20px' }}
+                  value={headerSearch}
+                  onChange={(e) => setHeaderSearch(e.target.value)}
                 />
                 <Button type="submit" className="btn-search-orange rounded-0" style={{padding: '0 40px'}}>
                   Search
@@ -407,19 +408,11 @@ const Header = () => {
                   <span className="text-white-50 me-3 small">
                     Logged in: <strong className="text-white">{currentUser.name}</strong> (<span className="text-warning fw-bold">{currentUser.role.toUpperCase()}</span>)
                   </span>
-                  
-                  {currentUser.role === 'student' ? (
-                    <Nav.Link as={Link} to="/student-portal" className="btn btn-sm btn-info text-dark fw-bold me-3 px-3 py-1 rounded-pill" style={{fontSize:'13px'}}>🎓 My Student Portal</Nav.Link>
-                  ) : (
-                    <Nav.Link as={Link} to="/admin" className="btn btn-sm btn-warning text-dark fw-bold me-3 px-3 py-1 rounded-pill" style={{fontSize:'13px'}}>⚙️ Admin Console</Nav.Link>
-                  )}
-                  
+                  <Nav.Link as={Link} to="/admin" className="btn btn-sm btn-warning text-dark fw-bold me-3 px-3 py-1 rounded-pill" style={{fontSize:'13px'}}>⚙️ Admin CRM</Nav.Link>
                   <Button variant="danger" size="sm" className="rounded-pill px-3 py-1 fw-bold" style={{fontSize:'13px', border: 'none'}} onClick={handleLogout}>Logout</Button>
                 </>
               ) : (
-                <>
-                  <Button variant="link" as={Link} to="/login" className="text-white fw-bold me-3 text-capitalize text-decoration-none" style={{fontSize:'14px'}}>Login / Portal Access</Button>
-                </>
+                <Button variant="link" as={Link} to="/admin" className="text-white fw-bold me-3 text-capitalize text-decoration-none" style={{fontSize:'14px'}}>Admin CRM Login</Button>
               )}
             </Nav>
           </Navbar.Collapse>
