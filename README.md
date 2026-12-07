@@ -93,9 +93,12 @@ Download a ready-to-use `.xlsx` template directly via **"Download Template (.xls
   - Separate authentication (`cc_student_token` `HttpOnly` JWT cookie) from Admin CRM sessions, with Postgres-backed brute-force rate limiting (`auth_rate_limits`) and bcrypt password hashing.
   - Registration issues a unique `STU-XXXXXX` ID (`student_code_seq`) and displays a counselling activity-tracking privacy notice.
   - Tracks `PAGE_VIEW`, `TIME_SPENT`, `SEARCH`, `COLLEGE_VIEW`, `COLLEGE_SAVE`, `COLLEGE_UNSAVE`, `COMPARE`, `REVIEW_SUBMIT`, `LEAD_SUBMIT`, `LOGIN`, and `LOGOUT` to PostgreSQL (`student_activities`), while auto-linking submitted leads and reviews to `student_id`.
-- **Admin CRM (`https://thecollegecompass.vercel.app/admin`)**:
-  - **Role-Based Access Control**: `SUPERADMIN`, `ADMIN`, `OPERATOR`, and read-only `VIEWER` (`403` enforced on write endpoints).
-  - **Students Directory (`🎓 Students`)**: Search by `STU-XXXXXX`, name, email, or phone; filter by status, inquiry count, and recency; open any student's full **Profile & Activity Timeline** modal (saved/viewed colleges, search history, linked leads, counselor notes/status, and `.xlsx` export).
+- **Admin CRM (`https://thecollegecompass.vercel.app/admin`) — Full Website & Operations Control**:
+  - **Role-Based Access Control (`Settings & Staff`)**: Create staff accounts (`SUPERADMIN`, `ADMIN`, `OPERATOR`, `VIEWER`), change roles inline, reset passwords, enable/disable accounts, and remove users (`403` enforced on write endpoints).
+  - **Full Website Design, Branding, Navigation & Contact Control (`Settings & Staff`)**: Edit Brand name parts, live Top Announcement Banner toggle/text/link, Homepage Hero Headline/Subtitle/Background Image (URL or Vercel Blob upload), Bottom Career Guidance CTA Banner, About Page copy, Contact Email/Phone/Address, Footer Description, Social Media URLs, and dynamic Footer Quick Links & Popular Categories rows live with zero redeploy.
+  - **Public Content CMS (`🗞️ News & Scholarships`)**: Full Add / Edit / Delete management for public Scholarships (`/scholarships`) and Education News & Articles (`/news`, with Vercel Blob image upload) stored in PostgreSQL (`site_stats`).
+  - **Entrance Exams Manager (`📝 Exams`)**: Full Add / Edit / Delete over all exam fields (Dates, Registration Deadline, Mode, Duration, Eligibility, Syllabus, Pattern, Accepting Colleges, Official Website, and Banner upload).
+  - **Colleges, Leads, Reviews & Students (`🎓 Students`)**: Manual & Excel/Sheet-synced College catalog CRUD, Leads search (by name, email, phone, college, `STU-...`, or notes) + manual Add/Edit/Delete + Excel export, Reviews moderation, full Student Profile editor + Activity Timeline modal (`saved`/`viewed` colleges, search history, linked leads, counselor notes/status, `.xlsx` export, and Delete), plus full Audit Logs.
 
 ---
 

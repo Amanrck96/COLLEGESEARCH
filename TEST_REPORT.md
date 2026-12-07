@@ -1,8 +1,8 @@
 # TheCollegeCompass — Live Verification & QA Test Report
 
 - **Live Production URL**: `https://thecollegecompass.vercel.app`
-- **Production Deployment ID**: `dpl_F31CPx4VMX1dCSRtzUs6K8rAbGVs` (commit `e72d31736d437b1889f088cb2d0d03b3cf4380f6`)
-- **Verification Timestamp**: `2026-12-07T07:31:32.908Z` (Post-deployment automated suite) & `2026-12-07T07:28:56Z` (Chrome DevTools live browser QA)
+- **Latest Production Deployment ID**: `dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c` (commit `c2a4e510d7cbccb3b787ec565371c8d909380aae`)
+- **Verification Timestamps**: `2026-12-07T07:31:32.908Z` (C1–C4 post-deploy suite), `2026-12-07T09:47:37Z` (Full-control CRM API suite), & `2026-12-07T09:58:07Z` (Chrome DevTools live browser QA)
 - **Test Status**: **ALL VERIFIED CHECKS PASSED (0 FAILURES)**
 
 ---
@@ -17,7 +17,9 @@
 | **C2: Student Security Controls** | Forgot/Reset password, `429` login rate limit, Student blocked (`401`/`403`) on Admin endpoints | **3** | **0** | Postgres `auth_rate_limits` + bcrypt + separate `HttpOnly` JWT |
 | **C3: Admin CRM & Sync Checks** | All 4 RBAC logins + `VIEWER` `403`, Live Counters, Manual College CRUD, URL Sync + Vercel Blob image re-hosting, Data fixes | **5** | **0** | Hosted image verified on `.public.blob.vercel-storage.com` |
 | **C4: Public & Portal Route Checks** | 16 frontend routes returning `200 OK` | **16** | **0** | `35ms–88ms` response times |
-| **Chrome Browser Live QA (Desktop + Mobile)** | Full UI walkthrough on `1280x800` & `390x844` across `/`, `/colleges`, `/exams`, `/admin` (all tabs + `STU-000002` timeline) | **26** | **0** | **0** console errors, **0** HTTP 4xx/5xx, **0** broken images |
+| **C5: Full-Control CRM & CMS API Suite** | Expanded `siteConfig`, Settings PUT round-trip, Exam POST/PUT/DELETE, Leads `STU-000002` + manual lead CRUD, Staff RBAC role/disable/reset/delete, Student profile edit/delete | **6** | **0** | Full live CRUD round-trips with clean teardown |
+| **Chrome Browser QA (Core Desktop + Mobile)** | `1280x800` & `390x844` across `/`, `/colleges`, `/exams`, `/admin` (all tabs + `STU-000002` timeline) | **26** | **0** | **0** console errors, **0** HTTP 4xx/5xx, **0** broken images |
+| **Chrome Browser QA (Full-Control CRM & CMS)** | Verified Leads `STU-000002`, `+ Add Lead`, Student editor, Full Exam editor, `News & Scholarships` CMS, `Settings & Staff` RBAC, Announcement Banner live toggle on `/`, `/scholarships`, `/news` | **7** | **0** | **0** console errors, **0** HTTP 4xx/5xx, **0** `naturalWidth === 0` |
 
 ---
 
@@ -84,15 +86,27 @@ Verified end-to-end flows (`POST /api/students?action=register|login|track|save|
 - **Mobile (`390x844`) Layout Verification**:
   - Verified `/`, `/colleges`, and `/admin` shell have `scrollWidth === 390` (`<= innerWidth`, zero horizontal overflow) and 0 broken images.
 
+### Full-Control Admin CRM & Public Content Verification (`dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c`)
+- **Automated API Round-Trips (`6 / 6 Passed`)**:
+  1. **Expanded `siteConfig` & Clean CMS Defaults**: Verified `/api/stats` serves `9` scholarships, `6` articles (all using local `/images/campuses/...` paths, zero Unsplash URLs), and `6` quick links.
+  2. **Website Settings Live Round-Trip (`PUT /api/stats`)**: Toggled Hero Headline & Top Announcement Banner ON -> verified live `/api/stats` reflection -> cleanly reverted.
+  3. **Exams Full CRUD (`POST`, `PUT`, `DELETE /api/exams`)**: Created, edited all exam fields (`duration`, `mode`, `regDeadline`), and cleaned up cleanly.
+  4. **Leads `STU-000002` Search & Manual Creation**: Verified `GET /api/leads?q=STU-000002` returns all `3` linked leads and verified manual Admin Lead creation + deletion.
+  5. **Staff RBAC Lifecycle (`POST`/`PUT`/`DELETE /api/auth`)**: Created temporary staff -> promoted role -> disabled account (confirmed login `401`) -> reset password & re-enabled (confirmed `200`) -> verified self-delete rejection (`400`) -> cleaned up cleanly.
+  6. **Student Profile CRM Edit & Delete**: Edited `Name`, `Target Course`, `Preferred State`, `Status` via `PUT /api/students?action=admin-update` and deleted test account via `DELETE /api/students?action=admin-delete`.
+- **Chrome Browser Verification (`7 / 7 Passed`, `0` console errors, `0` 4xx/5xx, `0` `naturalWidth === 0`)**:
+  - Verified Leads `STU-000002` search + `+ Add Lead` modal, Student full profile editor & delete action, full Exam editor modal (`JEE Main 2026`), `🗞️ News & Scholarships` (`9` scholarships, `6` articles), `⚙️ Settings & Staff` full form + RBAC table controls, live Top Announcement Banner toggle ON -> verified above header on `/` -> toggle OFF cleanly, plus public `/scholarships` (`9` items) and `/news` (`6` items, `4032x2268` cover image).
+
 ### Minor Non-Blocking Observations
-1. In **Admin CRM -> Leads**, the text search filters by `name, phone, email, college, course` rather than `student_code` (searching a student's email or name matches linked leads directly; searching `STU-000002` specifically belongs on the **Students** tab).
-2. On the Hindi (`हिंदी`) toggle on `/`, primary headings, counters, and CTAs translate to Hindi while a few secondary body descriptions remain in English.
+- On the Hindi (`हिंदी`) toggle on `/`, primary headings, counters, and CTAs translate to Hindi while secondary body copy remains in English.
 
 ---
 
 ## Captured Screenshots
 
 All verification screenshots are saved in [docs/screenshots/](./docs/screenshots/):
+- **Admin CRM Public Content CMS (`News & Scholarships`)**: [admin-cms-news-scholarships.png](./docs/screenshots/admin-cms-news-scholarships.png)
+- **Admin CRM Full Settings & Staff RBAC Control**: [admin-settings-staff-rbac.png](./docs/screenshots/admin-settings-staff-rbac.png)
 - **Admin CRM Students Directory**: [admin-students-directory.png](./docs/screenshots/admin-students-directory.png)
 - **Admin CRM `STU-000002` Profile & Activity Timeline**: [admin-student-timeline-stu-000002.png](./docs/screenshots/admin-student-timeline-stu-000002.png)
 - **Admin CRM `STU-000002` Scrolled Activity Timeline Events**: [admin-student-timeline-events.png](./docs/screenshots/admin-student-timeline-events.png)
