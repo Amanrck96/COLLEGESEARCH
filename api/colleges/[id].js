@@ -22,9 +22,7 @@ export default async function handler(req, res) {
         `SELECT * FROM college_images WHERE college_id = $1 AND status = 'ACTIVE' ORDER BY is_primary DESC, id ASC`,
         [id]
       );
-      if (!isAdminView) {
-        res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
-      }
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json(serializeCollege(row, imgRes.rows));
     }
 

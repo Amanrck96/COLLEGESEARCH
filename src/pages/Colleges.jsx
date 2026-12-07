@@ -61,6 +61,24 @@ const Colleges = () => {
   const filterType = searchParams.get('type') || '';
   const sortBy = searchParams.get('sortBy') || 'rating';
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
+  const [localSearch, setLocalSearch] = useState(searchTerm);
+
+  useEffect(() => {
+    setLocalSearch(searchTerm);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    const trimmed = localSearch;
+    if (trimmed === searchTerm) return;
+    const t = setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (trimmed.trim()) next.set('q', trimmed.trim());
+      else next.delete('q');
+      next.set('page', '1');
+      setSearchParams(next);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [localSearch, searchTerm, searchParams, setSearchParams]);
 
   const updateParam = (key, val, resetCity = false) => {
     const next = new URLSearchParams(searchParams);
@@ -220,12 +238,12 @@ const Colleges = () => {
                   type="text"
                   placeholder="Search by college name, city, state, or course..."
                   className="border-start-0 ps-0 border-end-0"
-                  value={searchTerm}
-                  onChange={(e) => updateParam('q', e.target.value)}
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
                   style={{ boxShadow: 'none' }}
                 />
-                {searchTerm && (
-                  <Button variant="outline-secondary" onClick={() => updateParam('q', '')}>Clear</Button>
+                {localSearch && (
+                  <Button variant="outline-secondary" onClick={() => { setLocalSearch(''); updateParam('q', ''); }}>Clear</Button>
                 )}
               </InputGroup>
             </Form>
@@ -261,8 +279,8 @@ const Colleges = () => {
                     size="sm"
                     type="text"
                     placeholder="Search name, city..."
-                    value={searchTerm}
-                    onChange={(e) => updateParam('q', e.target.value)}
+                    value={localSearch}
+                    onChange={(e) => setLocalSearch(e.target.value)}
                   />
                 </Form.Group>
 
@@ -332,9 +350,10 @@ const Colleges = () => {
                   <Form.Label className="small fw-semibold text-muted">Ownership Type</Form.Label>
                   <Form.Select size="sm" value={filterType} onChange={(e) => updateParam('type', e.target.value)}>
                     <option value="">Any Type</option>
-                    <option value="government">Government</option>
+                    <option value="government">Government / Public</option>
                     <option value="private">Private</option>
                     <option value="autonomous">Autonomous</option>
+                    <option value="deemed">Deemed University</option>
                   </Form.Select>
                 </Form.Group>
 
@@ -348,7 +367,7 @@ const Colleges = () => {
                   </Form.Select>
                 </Form.Group>
 
-                <Button variant="outline-primary" className="w-100 btn-sm rounded-pill mt-2" onClick={() => setSearchParams(new URLSearchParams())}>
+                <Button variant="outline-primary" className="w-100 btn-sm rounded-pill mt-2" onClick={() => { setLocalSearch(''); setSearchParams(new URLSearchParams()); }}>
                   Clear All Filters
                 </Button>
               </Form>
@@ -368,6 +387,8 @@ const Colleges = () => {
                   <option value="ranking">Top Ranked</option>
                   <option value="fees_low">Lowest Fees</option>
                   <option value="fees_high">Highest Fees</option>
+                  <option value="reviews">Most Reviewed</option>
+                  <option value="name">Name (A-Z)</option>
                 </Form.Select>
               </div>
             </div>
@@ -472,7 +493,7 @@ const Colleges = () => {
               ) : (
                 <Col className="text-center py-5">
                   <h4 className="text-muted">No colleges matched your filters.</h4>
-                  <Button variant="outline-primary" className="rounded-pill mt-2" onClick={() => setSearchParams(new URLSearchParams())}>
+                  <Button variant="outline-primary" className="rounded-pill mt-2" onClick={() => { setLocalSearch(''); setSearchParams(new URLSearchParams()); }}>
                     Reset Filters
                   </Button>
                 </Col>

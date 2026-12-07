@@ -1,12 +1,38 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaPaperPlane, FaPhoneAlt, FaEnvelope, FaMapMarkerAlt } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { SiteContext } from '../contexts/SiteContext';
+import { CollegeContext } from '../contexts/CollegeContext';
+import { useToast } from '../contexts/ToastContext';
 
 const Footer = () => {
   const { siteData } = useContext(SiteContext);
+  const { submitLead } = useContext(CollegeContext);
+  const { showToast } = useToast();
   const { description, social, quickLinks, popularCategories, contactInfo } = siteData.footer;
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    setSubscribing(true);
+    try {
+      await submitLead({
+        name: 'Newsletter Subscriber',
+        email: newsletterEmail.trim(),
+        sourcePage: 'Newsletter',
+        message: 'Subscribed to admission alerts via footer newsletter',
+      });
+      setNewsletterEmail('');
+      showToast('Subscribed! Admission updates inquiry logged in CRM.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Subscription failed', 'error');
+    } finally {
+      setSubscribing(false);
+    }
+  };
   return (
     <footer className="footer mt-auto">
       <Container>
@@ -59,9 +85,16 @@ const Footer = () => {
             </div>
             
             <h6 className="text-white mb-3">Newsletter Signup</h6>
-            <Form className="d-flex">
-              <Form.Control type="email" placeholder="Your email..." className="rounded-start border-0" />
-              <Button variant="warning" className="rounded-end border-0" style={{ background: 'var(--accent-gold)' }}>
+            <Form className="d-flex" onSubmit={handleSubscribe}>
+              <Form.Control
+                type="email"
+                required
+                placeholder="Your email..."
+                value={newsletterEmail}
+                onChange={(e) => setNewsletterEmail(e.target.value)}
+                className="rounded-start border-0"
+              />
+              <Button type="submit" disabled={subscribing} variant="warning" className="rounded-end border-0" style={{ background: 'var(--accent-gold)' }}>
                 <FaPaperPlane />
               </Button>
             </Form>

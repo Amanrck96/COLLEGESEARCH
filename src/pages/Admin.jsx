@@ -206,6 +206,7 @@ const Admin = () => {
               canEdit={hasRole('OPERATOR')}
               canDelete={hasRole('ADMIN')}
               showToast={showToast}
+              onMutated={refreshAllAdminData}
             />
           )}
 

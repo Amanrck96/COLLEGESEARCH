@@ -209,7 +209,7 @@ export async function runCollegeSyncRows({
         );
         existing = byNameCity.rows[0] || null;
       }
-      if (!existing) {
+      if (!existing && !dto.city) {
         const byNameOnly = await db.query(
           `SELECT * FROM colleges WHERE LOWER(TRIM(name)) = LOWER($1) LIMIT 1`,
           [dto.name]

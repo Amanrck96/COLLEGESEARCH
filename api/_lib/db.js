@@ -14,14 +14,25 @@ export function getPool() {
     throw new Error('DATABASE_URL environment variable is not configured.');
   }
   if (!pool) {
-    const isLocal =
-      process.env.DATABASE_URL.includes('localhost') ||
-      process.env.DATABASE_URL.includes('127.0.0.1');
+    let connStr = process.env.DATABASE_URL;
+    const isLocal = connStr.includes('localhost') || connStr.includes('127.0.0.1');
+    if (!isLocal) {
+      try {
+        const parsed = new URL(connStr);
+        parsed.searchParams.delete('channel_binding');
+        if (parsed.searchParams.has('sslmode') && !parsed.searchParams.has('uselibpqcompat')) {
+          parsed.searchParams.set('uselibpqcompat', 'true');
+        }
+        connStr = parsed.toString();
+      } catch {
+        // Keep raw string if non-standard URL
+      }
+    }
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: connStr,
       max: 5,
       idleTimeoutMillis: 15000,
-      connectionTimeoutMillis: 10000,
+      connectionTimeoutMillis: 25000,
       ssl: isLocal ? false : { rejectUnauthorized: false },
     });
   }

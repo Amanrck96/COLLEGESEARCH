@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const { rows } = await query(`SELECT * FROM exams WHERE is_active = TRUE ORDER BY id ASC`);
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ exams: rows.map(serializeExam) });
     }
 

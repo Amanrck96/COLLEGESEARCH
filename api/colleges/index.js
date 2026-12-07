@@ -19,16 +19,55 @@ function expandSearchToken(tok) {
     management: ['mba', 'pgdm', 'management', 'business'],
     medical: ['medical', 'mbbs', 'neet', 'medicine', 'hospital'],
     mbbs: ['medical', 'mbbs', 'medicine'],
+    dental: ['dental', 'bds', 'mds'],
+    pharmacy: ['pharma', 'pharmacy', 'b.pharm', 'd.pharm'],
     neet: ['medical', 'mbbs', 'neet'],
     bangalore: ['bangalore', 'bengaluru'],
     bengaluru: ['bangalore', 'bengaluru'],
     bombay: ['bombay', 'mumbai'],
     mumbai: ['bombay', 'mumbai'],
     iit: ['iit', 'indian institute of technology'],
+    iits: ['iit', 'indian institute of technology'],
     iim: ['iim', 'indian institute of management'],
+    iims: ['iim', 'indian institute of management'],
+    nit: ['nit', 'national institute of technology'],
+    nits: ['nit', 'national institute of technology'],
+    iiit: ['iiit', 'indian institute of information technology'],
+    iiits: ['iiit', 'indian institute of information technology'],
     aiims: ['aiims', 'all india institute of medical sciences'],
+    govt: ['government', 'public/government', 'institute of national importance'],
+    government: ['government', 'public/government', 'institute of national importance'],
+    deemed: ['deemed'],
   };
-  return map[clean] || [tok, clean];
+  if (map[clean]) return map[clean];
+  if (clean.endsWith('s') && clean.length > 3) return [tok, clean, clean.slice(0, -1)];
+  return [tok, clean];
+}
+
+function normalizeStateDisplay(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const lower = s.toLowerCase().replace(/\s+/g, ' ');
+  const fixed = {
+    chhatisgarh: 'Chhattisgarh',
+    chhattisgarh: 'Chhattisgarh',
+    'delhi ncr': 'Delhi NCR',
+    delhi: 'Delhi',
+    'andaman & nicobar': 'Andaman & Nicobar',
+    'dadra & nagar haveli and daman & diu': 'Dadra & Nagar Haveli and Daman & Diu',
+    'jammu & kashmir': 'Jammu & Kashmir',
+  };
+  if (fixed[lower]) return fixed[lower];
+  return lower.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function normalizeCityDisplay(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s === s.toUpperCase() || s === s.toLowerCase()) {
+    return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return s;
 }
 
 function expandStreamTokens(courseParam) {
@@ -55,29 +94,37 @@ async function handleGetFilters(res) {
   );
 
   const countrySet = new Set(['India']);
-  const stateSet = new Set();
+  const stateMap = new Map();
   const citiesByState = {};
 
   for (const r of rows) {
     if (r.country) countrySet.add(r.country);
     if (r.state) {
-      stateSet.add(r.state);
+      const canonicalState = normalizeStateDisplay(r.state);
+      if (!canonicalState || canonicalState.toLowerCase() === 'india top') continue;
+      if (!stateMap.has(canonicalState.toLowerCase())) {
+        stateMap.set(canonicalState.toLowerCase(), canonicalState);
+      }
+      const stateLabel = stateMap.get(canonicalState.toLowerCase());
       if (r.city) {
-        if (!citiesByState[r.state]) citiesByState[r.state] = new Set();
-        citiesByState[r.state].add(r.city);
+        const cityLabel = normalizeCityDisplay(r.city);
+        if (!citiesByState[stateLabel]) citiesByState[stateLabel] = new Map();
+        if (!citiesByState[stateLabel].has(cityLabel.toLowerCase())) {
+          citiesByState[stateLabel].set(cityLabel.toLowerCase(), cityLabel);
+        }
       }
     }
   }
 
   const formattedCities = {};
-  for (const [st, cSet] of Object.entries(citiesByState)) {
-    formattedCities[st] = Array.from(cSet).sort();
+  for (const [st, cMap] of Object.entries(citiesByState)) {
+    formattedCities[st] = Array.from(cMap.values()).sort((a, b) => a.localeCompare(b));
   }
 
-  res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+  res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
     countries: Array.from(countrySet).sort(),
-    states: Array.from(stateSet).sort(),
+    states: Array.from(stateMap.values()).sort((a, b) => a.localeCompare(b)),
     citiesByState: formattedCities,
     courses: [
       'Engineering (B.Tech / B.E. / M.Tech)',
@@ -133,7 +180,7 @@ async function handleGetCoursesCatalog(res) {
     }
   }
 
-  res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+  res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
     courses: Array.from(uniqueMap.values()).sort((a, b) => b.collegesCount - a.collegesCount),
   });
@@ -231,9 +278,14 @@ export default async function handler(req, res) {
       }
 
       if (type && type.toLowerCase() !== 'all') {
-        params.push(`%${type.trim()}%`);
-        const idx = p++;
-        conditions.push(`(LOWER(type) LIKE LOWER($${idx}) OR LOWER(ownership) LIKE LOWER($${idx}))`);
+        const lowerType = type.trim().toLowerCase();
+        if (lowerType === 'government' || lowerType === 'govt') {
+          conditions.push(`(LOWER(type) LIKE '%government%' OR LOWER(type) LIKE '%public%' OR LOWER(type) LIKE '%national importance%' OR LOWER(type) LIKE '%central university%' OR LOWER(ownership) LIKE '%government%')`);
+        } else {
+          params.push(`%${lowerType}%`);
+          const idx = p++;
+          conditions.push(`(LOWER(type) LIKE LOWER($${idx}) OR LOWER(ownership) LIKE LOWER($${idx}))`);
+        }
       }
 
       if (rating && !Number.isNaN(parseFloat(rating))) {
@@ -266,20 +318,23 @@ export default async function handler(req, res) {
         const threshold = placement === 'above_15' ? 15 : placement === 'above_10' ? 10 : placement === 'above_5' ? 5 : 0;
         if (threshold > 0) {
           params.push(threshold);
+          const rawPkgNum = `NULLIF(SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)'), '')::numeric`;
           conditions.push(
-            `COALESCE(NULLIF(REGEXP_REPLACE(average_package, '[^0-9.]', '', 'g'), '')::numeric, 0) >= $${p++}`
+            `COALESCE(CASE WHEN ${rawPkgNum} >= 1000 THEN ${rawPkgNum} / 100000.0 ELSE ${rawPkgNum} END, 0) >= $${p++}`
           );
         }
       }
 
+      const safeFeeNumExpr = `NULLIF(SUBSTRING(REPLACE(fees, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)'), '')::numeric`;
+
       if (feeRange) {
-        // Annualized rupees numeric extraction SQL expression
+        // Annualized rupees numeric extraction SQL expression (safe against multi-number strings)
         const feeValSql = `
           CASE
-            WHEN COALESCE(NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), ''), '') = '' THEN NULL
-            WHEN LOWER(fees) LIKE '%lakh%' OR NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric < 100
-              THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric * 100000
-            ELSE NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric
+            WHEN ${safeFeeNumExpr} IS NULL THEN NULL
+            WHEN LOWER(fees) LIKE '%lakh%' OR ${safeFeeNumExpr} < 100
+              THEN ${safeFeeNumExpr} * 100000
+            ELSE ${safeFeeNumExpr}
           END
         `;
         if (feeRange === 'under_1') conditions.push(`(${feeValSql}) < 100000`);
@@ -293,10 +348,10 @@ export default async function handler(req, res) {
       const feeSortExpr = `
         COALESCE(
           CASE
-            WHEN COALESCE(NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), ''), '') = '' THEN NULL
-            WHEN LOWER(fees) LIKE '%lakh%' OR NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric < 100
-              THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric * 100000
-            ELSE NULLIF(REGEXP_REPLACE(SPLIT_PART(fees, '-', 1), '[^0-9.]', '', 'g'), '')::numeric
+            WHEN ${safeFeeNumExpr} IS NULL THEN NULL
+            WHEN LOWER(fees) LIKE '%lakh%' OR ${safeFeeNumExpr} < 100
+              THEN ${safeFeeNumExpr} * 100000
+            ELSE ${safeFeeNumExpr}
           END,
           99999999
         )
@@ -322,11 +377,7 @@ export default async function handler(req, res) {
         dataParams
       );
 
-      if (!isAdminView) {
-        res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
-      } else {
-        res.setHeader('Cache-Control', 'no-store');
-      }
+      res.setHeader('Cache-Control', 'no-store');
 
       return res.status(200).json({
         colleges: listRes.rows.map((r) => serializeCollege(r)),

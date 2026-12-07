@@ -152,6 +152,8 @@ const LeadsTab = ({ buildFetchOpts, canEdit, canDelete, showToast, onMutated }) 
             <option value="Apply Inquiry">Apply Inquiry</option>
             <option value="Callback Request">Callback Request</option>
             <option value="Contact">Contact Page</option>
+            <option value="Newsletter">Newsletter Signup</option>
+            <option value="Legacy Import">Legacy Import</option>
           </Form.Select>
         </Col>
       </Row>

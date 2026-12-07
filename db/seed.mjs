@@ -257,11 +257,18 @@ async function seedDatabase() {
     for (const u of meta.users || []) {
       const upperRole = String(u.role || '').toUpperCase();
       if (staffRoles.has(upperRole)) {
-        const hash = u.password?.startsWith('$2') ? u.password : await bcrypt.hash(defaultPass, 10);
+        const useEnvPass = u.email === (process.env.ADMIN_EMAIL || 'admin@thecollegecompass.com') && process.env.ADMIN_PASSWORD;
+        const hash = useEnvPass
+          ? await bcrypt.hash(defaultPass, 10)
+          : (u.password?.startsWith('$2') ? u.password : await bcrypt.hash(defaultPass, 10));
         await db.query(
-          `INSERT INTO admin_users (email, password_hash, name, role)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (email) DO NOTHING`,
+          useEnvPass
+            ? `INSERT INTO admin_users (email, password_hash, name, role)
+               VALUES ($1, $2, $3, $4)
+               ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`
+            : `INSERT INTO admin_users (email, password_hash, name, role)
+               VALUES ($1, $2, $3, $4)
+               ON CONFLICT (email) DO NOTHING`,
           [u.email, hash, u.name || upperRole, upperRole]
         );
       } else {
@@ -276,6 +283,19 @@ async function seedDatabase() {
             ['New', 'Contacted', 'Interested', 'Closed'].includes(u.leadStatus) ? u.leadStatus : 'New',
             u.adminNotes || '',
           ]
+        );
+      }
+    }
+
+    // Seed sample pending review if reviews table is currently empty
+    const revCnt = await db.query('SELECT COUNT(*)::int AS cnt FROM reviews');
+    if (revCnt.rows[0].cnt === 0) {
+      for (const rev of meta.reviews || []) {
+        await db.query(
+          `INSERT INTO reviews (college_id, author_name, rating, content, status, review_type)
+           SELECT c.id, $2, $3, $4, $5, 'REVIEW'
+           FROM colleges c WHERE c.id = $1`,
+          [rev.collegeId || 1, rev.authorName || 'Student', Number(rev.rating) || 4.8, rev.content || '', rev.status || 'PENDING']
         );
       }
     }

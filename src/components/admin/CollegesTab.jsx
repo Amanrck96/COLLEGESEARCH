@@ -29,7 +29,7 @@ const EMPTY_FORM = {
   coursesText: '',
 };
 
-const CollegesTab = ({ canEdit, canDelete, showToast }) => {
+const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
   const { fetchColleges, addCollege, updateCollege, deleteCollege, uploadImage } = useContext(CollegeContext);
 
   const [list, setList] = useState([]);
@@ -153,7 +153,8 @@ const CollegesTab = ({ canEdit, canDelete, showToast }) => {
         showToast(`Created "${form.name}" in database!`, 'success');
       }
       setShowModal(false);
-      loadData();
+      await loadData();
+      onMutated?.();
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -166,7 +167,8 @@ const CollegesTab = ({ canEdit, canDelete, showToast }) => {
     try {
       await deleteCollege(id);
       showToast(`Deleted "${name}".`, 'info');
-      loadData();
+      await loadData();
+      onMutated?.();
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -301,10 +303,16 @@ const CollegesTab = ({ canEdit, canDelete, showToast }) => {
               <Col md={4}>
                 <Form.Label className="small fw-semibold">Type</Form.Label>
                 <Form.Select value={form.type} onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}>
+                  {form.type && !['Private', 'Government', 'Public/Government', 'Autonomous', 'Public-Private', 'Deemed University', 'Institute of National Importance'].includes(form.type) && (
+                    <option value={form.type}>{form.type}</option>
+                  )}
                   <option value="Private">Private</option>
                   <option value="Government">Government</option>
+                  <option value="Public/Government">Public/Government</option>
                   <option value="Autonomous">Autonomous</option>
                   <option value="Public-Private">Public-Private</option>
+                  <option value="Deemed University">Deemed University</option>
+                  <option value="Institute of National Importance">Institute of National Importance</option>
                 </Form.Select>
               </Col>
               <Col md={4}>
