@@ -567,12 +567,12 @@ export default async function handler(req, res) {
 
       const whereSql = conditions.join(' AND ');
 
-      let orderSql = '(fee_min IS NULL) ASC, rating DESC, ranking ASC';
-      if (sortBy === 'ranking') orderSql = 'ranking ASC, rating DESC';
-      else if (sortBy === 'name') orderSql = 'name ASC';
-      else if (sortBy === 'reviews') orderSql = 'reviews_count DESC';
-      else if (sortBy === 'fees_low') orderSql = `${feeMinInrExpr} ASC NULLS LAST, rating DESC`;
-      else if (sortBy === 'fees_high') orderSql = `${feeMaxInrExpr} DESC NULLS LAST, rating DESC`;
+      let orderSql = '(fee_min IS NULL) ASC, rating DESC, ranking ASC, id ASC';
+      if (sortBy === 'ranking') orderSql = 'ranking ASC, rating DESC, id ASC';
+      else if (sortBy === 'name') orderSql = 'name ASC, id ASC';
+      else if (sortBy === 'reviews') orderSql = 'reviews_count DESC, id ASC';
+      else if (sortBy === 'fees_low') orderSql = `${feeMinInrExpr} ASC NULLS LAST, rating DESC, id ASC`;
+      else if (sortBy === 'fees_high') orderSql = `${feeMaxInrExpr} DESC NULLS LAST, rating DESC, id ASC`;
 
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
       const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 12));

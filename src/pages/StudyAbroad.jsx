@@ -149,7 +149,8 @@ const StudyAbroad = () => {
                         <Link
                           key={ex}
                           to={`/exams?q=${encodeURIComponent(ex)}`}
-                          className="badge bg-primary bg-opacity-10 text-primary text-decoration-none border border-primary border-opacity-25 px-2 py-1"
+                          className="badge text-decoration-none px-2 py-1"
+                          style={{ backgroundColor: '#e8f4f4', color: '#005b60', border: '1px solid #b8dcde' }}
                         >
                           {ex}
                         </Link>
