@@ -1,8 +1,8 @@
 # TheCollegeCompass — Live Verification & QA Test Report
 
 - **Live Production URL**: `https://thecollegecompass.vercel.app`
-- **Latest Production Deployment ID**: `dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c` (commit `c2a4e510d7cbccb3b787ec565371c8d909380aae`)
-- **Verification Timestamps**: `2026-12-07T07:31:32.908Z` (C1–C4 post-deploy suite), `2026-12-07T09:47:37Z` (Full-control CRM API suite), & `2026-12-07T09:58:07Z` (Chrome DevTools live browser QA)
+- **Latest Production Deployment Commit**: `c7a7313` (also verified `e2a0859`, plus historical deployment `dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c`)
+- **Verification Timestamps**: `2026-12-08T07:38:26Z` (BUG 1 & BUG 2 live Chrome + API suites after final polish), `2026-12-07T07:31:32.908Z` (C1–C4 post-deploy suite), `2026-12-07T09:47:37Z` (Full-control CRM API suite), & `2026-12-07T09:58:07Z` (Chrome DevTools live browser QA)
 - **Test Status**: **ALL VERIFIED CHECKS PASSED (0 FAILURES)**
 
 ---
@@ -20,6 +20,8 @@
 | **C5: Full-Control CRM & CMS API Suite** | Expanded `siteConfig`, Settings PUT round-trip, Exam POST/PUT/DELETE, Leads `STU-000002` + manual lead CRUD, Staff RBAC role/disable/reset/delete, Student profile edit/delete | **6** | **0** | Full live CRUD round-trips with clean teardown |
 | **Chrome Browser QA (Core Desktop + Mobile)** | `1280x800` & `390x844` across `/`, `/colleges`, `/exams`, `/admin` (all tabs + `STU-000002` timeline) | **26** | **0** | **0** console errors, **0** HTTP 4xx/5xx, **0** broken images |
 | **Chrome Browser QA (Full-Control CRM & CMS)** | Verified Leads `STU-000002`, `+ Add Lead`, Student editor, Full Exam editor, `News & Scholarships` CMS, `Settings & Staff` RBAC, Announcement Banner live toggle on `/`, `/scholarships`, `/news` | **7** | **0** | **0** console errors, **0** HTTP 4xx/5xx, **0** `naturalWidth === 0` |
+| **BUG 1 & BUG 2 Post-Fix Live API Matrix** | `GET /api/colleges?mode=filters`, 40-college variety check (`39` unique fees), unpriced template checks (`#3740`, `#6348`, `#7640`), `242` filter/slider/sort/page checks, deterministic Page 1/2 uniqueness, & Admin USD/INR CRUD | **246** | **0** | `fee_min`/`fee_max`/`fee_currency` live (`1,934` priced colleges, `10,685` cleaned to `Fee not available`) |
+| **BUG 1 & BUG 2 Chrome Live Audit (Desktop + Mobile)** | Desktop `1440x900` (`36` college slots across Pages 1–3, `#6348` & `#64` details, numeric sliders, clean Punjab/Karnataka/TN dropdowns, chips/reset, `/study-abroad?q=USA`, Admin `#64` Fee Editor & Excel `>50%` warning) + Mobile `390x844` | **100%** | **0** | **0** console errors, **0** failed API/app HTTP requests, **0** horizontal overflow (`scrollWidth === 390`) |
 
 ---
 
@@ -99,6 +101,42 @@ Verified end-to-end flows (`POST /api/students?action=register|login|track|save|
 
 ### Minor Non-Blocking Observations
 - On the Hindi (`हिंदी`) toggle on `/`, primary headings, counters, and CTAs translate to Hindi while secondary body copy remains in English.
+
+---
+
+## BUG 1 & BUG 2 Root Cause, Fixes & Live Verification (`c7a7313`)
+
+### Root Causes Diagnosed
+1. **BUG 1 — All Colleges Showing Identical Fees**:
+   - **Data / Seed (`db/seed-data.json.gz` & Postgres `colleges`)**: Out of `12,660` active rows, `10,685` colleges belonged to repeated batch import/enrichment fee templates (including `3,902` `"₹4.5 Lakhs - ₹8.5 Lakhs"` / `Bachelor Degree Course`, `1,663` `"₹1.2 Lakhs - ₹3.5 Lakhs/Year"`, `1,021` `"₹25,000 - ₹75,000/Year"`, `913` `"₹1,25,000 / yr"`, etc.), while real institution fees inside `courses` JSONB (such as `#64` IIITDM Kurnool, `#81` GPT Sira, `#85` GFGC Shahapur, `#160` IITM Janakpuri, `#55` IIM Visakhapatnam) were masked by placeholder top-level strings.
+   - **Schema & Serialization (`api/_lib/db.js`, `api/_lib/mappers.js`, `api/_lib/excelSync.js`)**: No numeric `fee_min`, `fee_max`, or `fee_currency` columns existed, `parseCourses` wrote `'Contact for details'`, and `fees_high` sorted missing values (`99999999`) first.
+   - **UI (`Colleges.jsx`, `CollegeDetail.jsx`, `CompareColleges.jsx`)**: Fell back to `'Contact Institute'` / `'Contact'` instead of `'Fee not available'`, had no continuous numeric fee slider, and lacked Excel `>50%` duplicate-fee warnings or numeric template columns.
+2. **BUG 2 — Filter Header, Polluted Cities, & Broken Nav Routes**:
+   - **Static Header / No Chips**: `/colleges` always displayed `"Explore Colleges in India"` without selected filter context, removable chips, or prominent Reset button.
+   - **Location Corruption**: Naive substring city matching corrupted `529` active rows (`"Patna"` inside `"Visakhapatnam"`, `"Agra"` inside `"Agraharam"` / `"Agrasen"`, `"Daman"` inside `"Ripudaman"`, `"Tamil"` / `"West"` / `"Andhra"` state names in `city`), plus `41` non-college `"Compare ..."` / `"Entrance Exam"` / `"Course Admissions"` scraper stubs and duplicate `"Viluppuram"`/`"Villupuram"` spellings. `city` SQL also ran `LOWER(name) LIKE`, leaking `"Agrasen"` under `"Agra"`.
+   - **Empty Options & 404 Links**: `GET /api/colleges?mode=filters` returned hardcoded static options without checking active row counts; navbar `STUDY ABROAD -> /study-abroad?q=USA` and `/tools/cat-predictor` hit `404`.
+
+### Fixes Shipped & Verified Live
+- Added `fee_min`, `fee_max`, `fee_currency` columns (`idx_colleges_fee_range`), shared `shared/feeUtils.js` (`parseFeeRange`, `formatFeeDisplay`, `computeCourseFeeRange`, `analyzeExcelFeeDuplicates`), and formatted currency display (`₹1.2L/year`, `₹1.8L - ₹6.8L/year`, `$18K - $32K/year`, or `"Fee not available"`).
+- Recomputed authentic fees for `1,288` colleges from `courses` + `646` parsed distinct fees (`1,934` priced institutions total), cleared `10,685` synthetic bulk placeholders (`8,878` leftover template courses cleared to `Fee not available`), fixed `529` corrupted city entries, deactivated `41` scraper stubs (`12,619` active colleges), and added deterministic `, id ASC` sort tie-breakers.
+- Added interactive numeric Min/Max Fee Range sliders (`[data-testid="fee-min-slider"]`, `[data-testid="fee-max-slider"]`) + quick presets, dynamic filter header (`[data-testid="colleges-dynamic-header"]`), removable chips (`[data-testid="active-filter-chips"]`), `[data-testid="reset-filters-btn"]`, empty-option pruning in `mode=filters`, `/study-abroad` destination hub (`StudyAbroad.jsx`), Admin numeric `Fee Currency / Fee Min / Fee Max` editor (`CollegesTab.jsx`), and `.xlsx` template columns + `>50%` identical-fee preview warning (`ExcelSyncTab.jsx`).
+
+### Verified Fee Samples (36 Live Browser Slots on Pages 1–3, `0` `"Contact Institute"`)
+| Page | College IDs & Observed Live Card Fees |
+|---|---|
+| **Page 1 (`12`)** | `#161` `₹2.5L - ₹10.5L/year`, `#85` `₹9,000 - ₹12,000/year`, `#86` `₹2.4L - ₹3L/year`, `#87` `₹5.5L - ₹7.5L/year`, `#160` `₹2.65L - ₹3.4L/year`, `#81` `₹12,000/year`, `#84` `₹2.1L - ₹3.5L/year`, `#4` `₹3.2L - ₹20.75L/year`, `#17` `₹8.5L - ₹12.5L/year`, `#21` `₹2,500 - ₹5,856/year`, `#166` `₹4.2L - ₹4.8L/year`, `#657` `₹32,000 - ₹65,000/year` |
+| **Page 2 (`12`)** | `#732` `₹45,000 - ₹54,900/year`, `#1076` `₹2.8L - ₹3.75L/year`, `#19` `₹12.5L - ₹25L/year`, `#771` `₹25,000 - ₹54,900/year`, `#60` `₹31L/year`, `#333` `₹1.5L - ₹4.15L/year`, `#1075` `₹1.9L - ₹3.25L/year`, `#563` `₹1.5L - ₹3.8L/year`, `#167` `₹85,000 - ₹1.8L/year`, `#52` `₹25L - ₹33L/year`, `#265` `₹7,000 - ₹15,600/year`, `#704` `₹30,000 - ₹50,000/year` |
+| **Page 3 (`12`)** | `#692` `₹8,000 - ₹40,000/year`, `#95` `₹9,000 - ₹12,000/year`, `#279` `₹1.4L - ₹1.95L/year`, `#215` `₹1.15L - ₹1.3L/year`, `#225` `₹15,000 - ₹1.25L/year`, `#61` `₹10L - ₹11L/year`, `#165` `₹24,000/year`, `#88` `₹45,000 - ₹60,000/year`, `#2095` `₹48,000 - ₹75,000/year`, `#240` `₹35,000 - ₹65,000/year`, `#302` `₹6,000 - ₹1.05L/year`, `#780` `₹20,000 - ₹40,000/year` |
+
+### Before vs. After Screenshots (`docs/screenshots/`)
+| Check Area | Before Fix | After Fix |
+|---|---|---|
+| **College Cards Fee Variety** | [before_bug1_colleges_same_fee.png](./docs/screenshots/before_bug1_colleges_same_fee.png) | [after_bug1_colleges_varied_fees.png](./docs/screenshots/after_bug1_colleges_varied_fees.png) |
+| **College #6348 Courses Tab** | [before_bug1_detail_courses_same_fee.png](./docs/screenshots/before_bug1_detail_courses_same_fee.png) | [after_bug1_detail_6348_fee_not_available.png](./docs/screenshots/after_bug1_detail_6348_fee_not_available.png) |
+| **Filter Header, Chips & Slider** | [before_bug2_filters_static_header.png](./docs/screenshots/before_bug2_filters_static_header.png) | [after_bug2_dynamic_header_chips.png](./docs/screenshots/after_bug2_dynamic_header_chips.png) & [after_bug2_slider_filtered_results.png](./docs/screenshots/after_bug2_slider_filtered_results.png) |
+| **Study Abroad Menu Link (`/study-abroad?q=USA`)** | [before_bug2_study_abroad_404.png](./docs/screenshots/before_bug2_study_abroad_404.png) | [after_bug2_study_abroad_fixed.png](./docs/screenshots/after_bug2_study_abroad_fixed.png) |
+| **Mobile `390x844` Filter Layout** | — | [after_mobile_filters_header.png](./docs/screenshots/after_mobile_filters_header.png) & [after_mobile_chips_cards.png](./docs/screenshots/after_mobile_chips_cards.png) |
+| **Admin CRM Fee Editor & Excel `>50%` Warning** | — | [after_admin_fee_editor.png](./docs/screenshots/after_admin_fee_editor.png) & [after_admin_excel_duplicate_warning.png](./docs/screenshots/after_admin_excel_duplicate_warning.png) |
 
 ---
 

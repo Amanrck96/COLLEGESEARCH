@@ -8,7 +8,8 @@ All public listings, counters, reviews, exams, leads, and campus imagery are man
 
 ## Architecture Overview
 
-- **Frontend (`/src`)**: React 19, Vite 8, React Bootstrap, React Router 7, English/Hindi toggle (`EN` / `हिंदी`).
+- **Frontend (`/src`)**: React 19, Vite 8, React Bootstrap, React Router 7, English/Hindi toggle (`EN` / `हिंदी`), interactive numeric fee range slider, dynamic filter headers & removable chips, and `/study-abroad` global admissions hub.
+- **Shared Utilities (`/shared/feeUtils.js`)**: Single source of truth for INR/USD numeric fee parsing (`feeMin`, `feeMax`, `feeCurrency`), formatted fee display (`₹1.2L/year`, `$18K/year`, or `"Fee not available"`), and Excel duplicate-fee validation (`>50%` check).
 - **API (`/api`)**: 11 Vercel Serverless Functions sharing `api/_lib/` helpers:
   - `/api/auth` — Admin JWT login (`HttpOnly` cookie + Bearer header) for `SUPERADMIN`, `ADMIN`, `OPERATOR`, `VIEWER`
   - `/api/students` — Student registration (`STU-XXXXXX` ID), bcrypt + `HttpOnly` JWT login (`cc_student_token`), rate limiting (`auth_rate_limits`), forgot/reset password, saved colleges, activity telemetry, and Admin CRM student timeline endpoints
@@ -62,7 +63,8 @@ Download a ready-to-use `.xlsx` template directly via **"Download Template (.xls
 | `short_name` | Acronym / short name |
 | `city`, `state`, `country` | Location fields |
 | `type` | e.g. `Private`, `Government`, `Autonomous` |
-| `fees`, `rating`, `ranking` | Tuition overview, star rating (0–5), rank integer |
+| `fees`, `fee_min`, `fee_max`, `fee_currency` | Formatted summary/range (`₹3.8L/year`), numeric min/max annual fee, currency (`INR` or `USD`), rating (0–5), rank integer |
+| `rating`, `ranking` | Star rating (0–5) and numeric rank integer |
 | `highest_package`, `average_package`, `placements` | Placement statistics |
 | `exams_accepted` | Comma-separated entrance exams |
 | `courses` | Pipe-separated titles (`B.Tech CSE \| MBA Finance`) or JSON array |
@@ -74,7 +76,7 @@ Download a ready-to-use `.xlsx` template directly via **"Download Template (.xls
 ### Option 1: Manual Excel Upload
 1. Choose an `.xlsx`, `.xls`, or `.csv` file.
 2. Adjust the **Column Mapping** dropdowns if your spreadsheet uses custom header names.
-3. Inspect the **Validation Preview** table to verify matching keys (`college_id` or `name + city`).
+3. Inspect the **Validation Preview** table to verify matching keys (`college_id` or `name + city`), parsed annual fee display, and any **Duplicate Fee Warning** alert (triggered automatically if more than `50%` of uploaded rows share an identical fee value).
 4. Click **Import All Rows to Postgres**. New colleges are inserted, existing colleges are updated, and changed `image_url` photos are downloaded and stored cleanly.
 
 ### Option 2: Automatic Google Sheet / Excel URL Sync (Scheduled Cron + Sync Now)
