@@ -1,6 +1,6 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import { Navbar, Nav, Container, Form, Button, InputGroup, Row, Col, Badge } from 'react-bootstrap';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FaAngleRight, FaGlobeAsia, FaUserGraduate, FaCog, FaSignOutAlt, FaSearch } from 'react-icons/fa';
 import { SiteContext } from '../contexts/SiteContext';
 import { AuthContext } from '../contexts/AuthContext';
@@ -16,35 +16,118 @@ const Header = () => {
   const { student, logoutStudent, trackActivity } = useContext(StudentAuthContext);
   const { t, lang, toggleLang } = useTranslation();
   const navigate = useNavigate();
-  const [headerSearch, setHeaderSearch] = useState('');
+  const location = useLocation();
+  const wrapperRef = useRef(null);
+  const lockMenuIdRef = useRef(null);
 
-  const [activeMbaTab, setActiveMbaTab] = useState(mbaTabs[0] || '');
-  const [activeEngTab, setActiveEngTab] = useState(engTabs[0] || '');
-  const [activeMedTab, setActiveMedTab] = useState(medTabs[0] || '');
-  const [activeDesTab, setActiveDesTab] = useState(desTabs[0] || '');
-  const [activeMoreTab, setActiveMoreTab] = useState(moreTabs[0] || '');
-  const [activeStudyTab, setActiveStudyTab] = useState(studyTabs[0] || '');
-  const [activeCounselingTab, setActiveCounselingTab] = useState(counselingTabs[0] || '');
-  const [activeOnlineTab, setActiveOnlineTab] = useState(onlineTabs[0] || '');
+  const [headerSearch, setHeaderSearch] = useState('');
+  const [openMenu, setOpenMenu] = useState(null); // { key, routeKey }
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const currentRouteKey = `${location.pathname}${location.search}`;
+  const activeMenuKey = openMenu && openMenu.routeKey === currentRouteKey ? openMenu.key : null;
+
+  const [activeTabs, setActiveTabs] = useState({
+    mba: mbaTabs[0] || '',
+    engineering: engTabs[0] || '',
+    medical: medTabs[0] || '',
+    design: desTabs[0] || '',
+    more: moreTabs[0] || '',
+    studyAbroad: studyTabs[0] || '',
+    counseling: counselingTabs[0] || '',
+    online: onlineTabs[0] || '',
+  });
+
+  // Close open menu on Escape key, browser Back/Forward, or clicking outside header
+  useEffect(() => {
+    const handlePop = () => {
+      setOpenMenu(null);
+      setMobileNavOpen(false);
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, []);
+
+  useEffect(() => {
+    if (!activeMenuKey && !mobileNavOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileNavOpen(false);
+      }
+    };
+    const handlePointerDown = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setOpenMenu(null);
+        setMobileNavOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [activeMenuKey, mobileNavOpen]);
+
+  const closeMenusOnAction = (menuKey = '__all__') => {
+    lockMenuIdRef.current = menuKey;
+    setOpenMenu(null);
+    setMobileNavOpen(false);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
+
+  const setActiveSubTab = (menuKey, tab) => {
+    setActiveTabs((prev) => ({ ...prev, [menuKey]: tab }));
+  };
+
+  const menus = [
+    { key: 'mba', label: 'MBA', to: '/colleges', ariaLabel: 'MBA streams', tabs: mbaTabs, section: navData.mba },
+    { key: 'engineering', label: 'ENGINEERING', to: '/colleges', ariaLabel: 'Engineering streams', tabs: engTabs, section: navData.engineering },
+    { key: 'medical', label: 'MEDICAL', to: '/colleges', ariaLabel: 'Medical streams', tabs: medTabs, section: navData.medical },
+    { key: 'design', label: 'DESIGN', to: '/colleges', ariaLabel: 'Design streams', tabs: desTabs, section: navData.design },
+    { key: 'more', label: 'MORE', to: '/rankings', ariaLabel: 'More streams', tabs: moreTabs, section: navData.more },
+    { key: 'studyAbroad', label: 'STUDY ABROAD', to: '/study-abroad', ariaLabel: 'Study Abroad streams', tabs: studyTabs, section: navData.studyAbroad },
+    { key: 'counseling', label: 'COUNSELING', to: '/career', ariaLabel: 'Counseling services', tabs: counselingTabs, section: navData.counseling, showNewBadgeOn: 'My Recommendations' },
+    { key: 'online', label: 'ONLINE', to: '/courses', ariaLabel: 'Online Courses categories', tabs: onlineTabs, section: navData.online },
+  ];
 
   return (
-    <div className="custom-header-wrapper">
+    <div
+      ref={wrapperRef}
+      className="custom-header-wrapper"
+      onMouseLeave={() => {
+        lockMenuIdRef.current = null;
+        setOpenMenu(null);
+      }}
+    >
       {siteData?.announcement?.show && siteData?.announcement?.text && (
         <div
           className="text-center py-1 px-3 small fw-semibold"
           style={{ backgroundColor: '#f26822', color: '#fff', fontSize: '0.82rem' }}
         >
-          <Link to={siteData.announcement.link || '/admissions'} className="text-white text-decoration-none">
+          <Link
+            to={siteData.announcement.link || '/admissions'}
+            className="text-white text-decoration-none"
+            onClick={() => closeMenusOnAction('__announcement__')}
+          >
             {siteData.announcement.text} <span className="ms-1 text-decoration-underline">View</span>
           </Link>
         </div>
       )}
+
       {/* Top Search Tier */}
       <div className="search-tier d-none d-xl-block">
         <Container fluid className="px-4 px-xxl-5 d-flex align-items-center">
-          <Link to="/" className="text-white text-decoration-none fw-bold fs-4 me-5" style={{letterSpacing: '1px'}}>
-            <span style={{color: 'var(--white)'}}>{siteData?.brand?.primary || 'thecollege'}</span>
-            <span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
+          <Link
+            to="/"
+            className="text-white text-decoration-none fw-bold fs-4 me-5"
+            style={{ letterSpacing: '1px' }}
+            onClick={() => closeMenusOnAction('__brand__')}
+          >
+            <span style={{ color: 'var(--white)' }}>{siteData?.brand?.primary || 'thecollege'}</span>
+            <span style={{ color: '#f26822' }}>{siteData?.brand?.accent || 'compass'}</span>
           </Link>
 
           <div className="flex-grow-1 ms-4 me-4">
@@ -53,6 +136,7 @@ const Header = () => {
               style={{ maxWidth: '720px' }}
               onSubmit={(e) => {
                 e.preventDefault();
+                closeMenusOnAction('__search__');
                 if (headerSearch.trim() && student) {
                   trackActivity('SEARCH', {
                     pagePath: '/colleges',
@@ -95,10 +179,21 @@ const Header = () => {
       </div>
 
       {/* Bottom Nav Tier with Mega Menus */}
-      <Navbar expand="xl" variant="dark" className="custom-navbar position-relative">
+      <Navbar
+        expand="xl"
+        variant="dark"
+        expanded={mobileNavOpen}
+        onToggle={(next) => setMobileNavOpen(next)}
+        className="custom-navbar position-relative"
+      >
         <Container fluid className="px-3 px-xl-4 px-xxl-5 position-relative">
-          <Navbar.Brand as={Link} to="/" className="d-xl-none fw-bold text-white py-2">
-            {siteData?.brand?.primary || 'thecollege'}<span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
+          <Navbar.Brand
+            as={Link}
+            to="/"
+            className="d-xl-none fw-bold text-white py-2"
+            onClick={() => closeMenusOnAction('__brand__')}
+          >
+            {siteData?.brand?.primary || 'thecollege'}<span style={{ color: '#f26822' }}>{siteData?.brand?.accent || 'compass'}</span>
           </Navbar.Brand>
           <div className="d-flex d-xl-none align-items-center gap-2 ms-auto me-2">
             <Button
@@ -111,12 +206,13 @@ const Header = () => {
               {lang === 'en' ? 'हिंदी' : 'EN'}
             </Button>
           </div>
-          <Navbar.Toggle aria-controls="main-navbar" className="border-0 shadow-none"/>
+          <Navbar.Toggle aria-controls="main-navbar" className="border-0 shadow-none" />
           <Navbar.Collapse id="main-navbar" className="navbar-collapse-custom">
             <Form
               className="d-xl-none my-2"
               onSubmit={(e) => {
                 e.preventDefault();
+                closeMenusOnAction('__mobile_search__');
                 if (headerSearch.trim() && student) {
                   trackActivity('SEARCH', {
                     pagePath: '/colleges',
@@ -138,341 +234,114 @@ const Header = () => {
                 </Button>
               </InputGroup>
             </Form>
+
             <Nav className="me-auto align-items-xl-center flex-xl-nowrap">
-              
-              {/* MBA MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MBA <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="MBA streams">
-                    {mbaTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeMbaTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeMbaTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveMbaTab(tab)}
-                        onFocus={() => setActiveMbaTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveMbaTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeMbaTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.mba[activeMbaTab] ? (
-                       <Row className="gx-5">
-                         {navData.mba[activeMbaTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeMbaTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
+              {menus.map((menu) => {
+                const isOpen = activeMenuKey === menu.key;
+                const currentSubTab = activeTabs[menu.key] || menu.tabs[0] || '';
+                const columns = menu.section?.[currentSubTab];
 
-              {/* ENGINEERING MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">ENGINEERING <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Engineering streams">
-                    {engTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeEngTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeEngTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveEngTab(tab)}
-                        onFocus={() => setActiveEngTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveEngTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeEngTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.engineering && navData.engineering[activeEngTab] ? (
-                       <Row className="gx-5">
-                         {navData.engineering[activeEngTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeEngTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
+                return (
+                  <div
+                    key={menu.key}
+                    className={`nav-item ${isOpen ? 'mega-open' : ''}`}
+                    onMouseEnter={() => {
+                      if (window.innerWidth < 1200) return;
+                      if (lockMenuIdRef.current === menu.key) return;
+                      lockMenuIdRef.current = null;
+                      setOpenMenu({ key: menu.key, routeKey: currentRouteKey });
+                    }}
+                    onMouseLeave={() => {
+                      if (window.innerWidth < 1200) return;
+                      if (lockMenuIdRef.current === menu.key) {
+                        lockMenuIdRef.current = null;
+                      }
+                      setOpenMenu((prev) => (prev?.key === menu.key ? null : prev));
+                    }}
+                  >
+                    <Nav.Link
+                      as={Link}
+                      to={menu.to}
+                      className="fw-semibold"
+                      aria-expanded={isOpen}
+                      onClick={(e) => {
+                        if (window.innerWidth < 1200) {
+                          e.preventDefault();
+                          setOpenMenu((prev) =>
+                            prev?.key === menu.key ? null : { key: menu.key, routeKey: currentRouteKey }
+                          );
+                          return;
+                        }
+                        closeMenusOnAction(menu.key);
+                      }}
+                    >
+                      {menu.label} <span className="nav-chevron" aria-hidden="true">▼</span>
+                    </Nav.Link>
 
-              {/* MEDICAL MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MEDICAL <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Medical streams">
-                    {medTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeMedTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeMedTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveMedTab(tab)}
-                        onFocus={() => setActiveMedTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveMedTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeMedTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
+                    <div className="mega-menu-wrapper text-start">
+                      <div className="mega-sidebar" role="tablist" aria-label={menu.ariaLabel}>
+                        {menu.tabs.map((tab) => {
+                          const isTabActive = currentSubTab === tab;
+                          return (
+                            <div
+                              key={tab}
+                              role="tab"
+                              aria-selected={isTabActive}
+                              tabIndex={0}
+                              className={`mega-sidebar-item ${isTabActive ? 'active' : ''}`}
+                              onMouseEnter={() => setActiveSubTab(menu.key, tab)}
+                              onFocus={() => setActiveSubTab(menu.key, tab)}
+                              onClick={() => setActiveSubTab(menu.key, tab)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setActiveSubTab(menu.key, tab);
+                                }
+                              }}
+                            >
+                              <div>
+                                {tab}
+                                {menu.showNewBadgeOn && tab === menu.showNewBadgeOn && (
+                                  <span className="badge bg-primary ms-2 rounded-0" style={{ fontSize: '9px', padding: '3px 5px' }}>
+                                    NEW
+                                  </span>
+                                )}
+                              </div>
+                              <FaAngleRight className={isTabActive ? 'text-primary' : 'text-muted opacity-50'} />
+                            </div>
+                          );
+                        })}
                       </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.medical && navData.medical[activeMedTab] ? (
-                       <Row className="gx-5">
-                         {navData.medical[activeMedTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeMedTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
 
-              {/* DESIGN MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">DESIGN <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Design streams">
-                    {desTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeDesTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeDesTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveDesTab(tab)}
-                        onFocus={() => setActiveDesTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveDesTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeDesTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
+                      <div className="mega-content">
+                        {columns ? (
+                          <Row className="gx-5">
+                            {columns.map((col, idx) => (
+                              <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2], 10) : 6}>
+                                {col.title && <div className="mega-title mt-2">{col.title}</div>}
+                                {col.links.map((link, lidx) => (
+                                  <Link
+                                    key={lidx}
+                                    to={link.url}
+                                    className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}
+                                    onClick={() => closeMenusOnAction(menu.key)}
+                                  >
+                                    {link.title} {link.isMore && <FaAngleRight />}
+                                  </Link>
+                                ))}
+                              </Col>
+                            ))}
+                          </Row>
+                        ) : (
+                          <div className="text-muted">Explore {currentSubTab} Information</div>
+                        )}
                       </div>
-                    ))}
+                    </div>
                   </div>
-                  <div className="mega-content">
-                    {navData.design && navData.design[activeDesTab] ? (
-                       <Row className="gx-5">
-                         {navData.design[activeDesTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeDesTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* MORE MEGA MENU (Sarkari) */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/rankings" className="fw-semibold">MORE <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="More streams">
-                    {moreTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeMoreTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeMoreTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveMoreTab(tab)}
-                        onFocus={() => setActiveMoreTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveMoreTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeMoreTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.more && navData.more[activeMoreTab] ? (
-                       <Row className="gx-5">
-                         {navData.more[activeMoreTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeMoreTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              
-              {/* STUDY ABROAD MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/study-abroad" className="fw-semibold">STUDY ABROAD <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Study Abroad streams">
-                    {studyTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeStudyTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeStudyTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveStudyTab(tab)}
-                        onFocus={() => setActiveStudyTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveStudyTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeStudyTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.studyAbroad && navData.studyAbroad[activeStudyTab] ? (
-                       <Row className="gx-5">
-                         {navData.studyAbroad[activeStudyTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeStudyTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* COUNSELING MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/career" className="fw-semibold">COUNSELING <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Counseling services">
-                    {counselingTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeCounselingTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeCounselingTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveCounselingTab(tab)}
-                        onFocus={() => setActiveCounselingTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveCounselingTab(tab); }}
-                      >
-                        <div>
-                          {tab} 
-                          {tab === 'My Recommendations' && <span className="badge bg-primary ms-2 rounded-0" style={{fontSize: '9px', padding: '3px 5px'}}>NEW</span>}
-                        </div>
-                        <FaAngleRight className={activeCounselingTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.counseling && navData.counseling[activeCounselingTab] ? (
-                       <Row className="gx-5">
-                         {navData.counseling[activeCounselingTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeCounselingTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* ONLINE COURSES MEGA MENU */}
-              <div className="nav-item">
-                <Nav.Link as={Link} to="/courses" className="fw-semibold">ONLINE <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
-                <div className="mega-menu-wrapper text-start">
-                  <div className="mega-sidebar" role="tablist" aria-label="Online Courses categories">
-                    {onlineTabs.map(tab => (
-                      <div 
-                        key={tab}
-                        role="tab"
-                        aria-selected={activeOnlineTab === tab}
-                        tabIndex={0}
-                        className={`mega-sidebar-item ${activeOnlineTab === tab ? 'active' : ''}`}
-                        onMouseEnter={() => setActiveOnlineTab(tab)}
-                        onFocus={() => setActiveOnlineTab(tab)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveOnlineTab(tab); }}
-                      >
-                        {tab} <FaAngleRight className={activeOnlineTab === tab ? 'text-primary' : 'text-muted opacity-50'}/>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mega-content">
-                    {navData.online && navData.online[activeOnlineTab] ? (
-                       <Row className="gx-5">
-                         {navData.online[activeOnlineTab].map((col, idx) => (
-                           <Col key={idx} md={col.colClass ? parseInt(col.colClass.split('-')[2]) : 6}>
-                             {col.title && <div className="mega-title mt-2">{col.title}</div>}
-                             {col.links.map((link, lidx) => (
-                               <Link key={lidx} to={link.url} className={`mega-link ${link.isMore ? 'text-primary mt-3' : ''}`}>
-                                 {link.title} {link.isMore && <FaAngleRight/>}
-                               </Link>
-                             ))}
-                           </Col>
-                         ))}
-                       </Row>
-                    ) : (
-                      <div className="text-muted">Explore {activeOnlineTab} Information</div>
-                    )}
-                  </div>
-                </div>
-              </div>
+                );
+              })}
             </Nav>
-            
+
             <Nav className="ms-auto align-items-xl-center gap-2 flex-xl-nowrap py-2 py-xl-0">
               {student ? (
                 <>
@@ -482,6 +351,7 @@ const Header = () => {
                     size="sm"
                     variant="light"
                     className="nav-action-btn text-primary shadow-sm"
+                    onClick={() => closeMenusOnAction('__student__')}
                   >
                     <FaUserGraduate />
                     <span className="text-truncate" style={{ maxWidth: '110px' }}>{student.name}</span>
@@ -491,14 +361,21 @@ const Header = () => {
                     variant="outline-light"
                     size="sm"
                     className="nav-action-btn"
-                    onClick={logoutStudent}
+                    onClick={() => {
+                      closeMenusOnAction('__student_logout__');
+                      logoutStudent();
+                    }}
                   >
                     {t('logout')}
                   </Button>
                 </>
               ) : (
                 <>
-                  <Link to="/student/login" className="nav-link nav-action-link px-2">
+                  <Link
+                    to="/student/login"
+                    className="nav-link nav-action-link px-2"
+                    onClick={() => closeMenusOnAction('__student_login__')}
+                  >
                     {t('studentLogin')}
                   </Link>
                   <Button
@@ -507,6 +384,7 @@ const Header = () => {
                     size="sm"
                     variant="outline-warning"
                     className="nav-action-btn text-warning"
+                    onClick={() => closeMenusOnAction('__student_reg__')}
                   >
                     {t('studentRegister')}
                   </Button>
@@ -528,6 +406,7 @@ const Header = () => {
                     size="sm"
                     variant="warning"
                     className="nav-action-btn shadow-sm"
+                    onClick={() => closeMenusOnAction('__admin__')}
                   >
                     <FaCog />
                     <span>{t('adminCrm')}</span>
@@ -536,14 +415,21 @@ const Header = () => {
                     variant="danger"
                     size="sm"
                     className="nav-action-btn border-0 shadow-sm"
-                    onClick={handleLogout}
+                    onClick={() => {
+                      closeMenusOnAction('__admin_logout__');
+                      handleLogout();
+                    }}
                   >
                     <FaSignOutAlt />
                     <span>{t('logout')}</span>
                   </Button>
                 </>
               ) : (
-                <Link to="/admin" className="nav-link nav-action-link px-2 opacity-75">
+                <Link
+                  to="/admin"
+                  className="nav-link nav-action-link px-2 opacity-75"
+                  onClick={() => closeMenusOnAction('__admin_login__')}
+                >
                   {t('adminCrmLogin')}
                 </Link>
               )}
