@@ -1,7 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { Navbar, Nav, Container, Form, Button, InputGroup, Row, Col, Badge } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaAngleRight, FaGlobeAsia, FaUserGraduate } from 'react-icons/fa';
+import { FaAngleRight, FaGlobeAsia, FaUserGraduate, FaCog, FaSignOutAlt, FaSearch } from 'react-icons/fa';
 import { SiteContext } from '../contexts/SiteContext';
 import { AuthContext } from '../contexts/AuthContext';
 import { StudentAuthContext } from '../contexts/StudentAuthContext';
@@ -40,8 +40,8 @@ const Header = () => {
         </div>
       )}
       {/* Top Search Tier */}
-      <div className="search-tier d-none d-lg-block">
-        <Container fluid className="px-5 d-flex align-items-center">
+      <div className="search-tier d-none d-xl-block">
+        <Container fluid className="px-4 px-xxl-5 d-flex align-items-center">
           <Link to="/" className="text-white text-decoration-none fw-bold fs-4 me-5" style={{letterSpacing: '1px'}}>
             <span style={{color: 'var(--white)'}}>{siteData?.brand?.primary || 'thecollege'}</span>
             <span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
@@ -95,18 +95,54 @@ const Header = () => {
       </div>
 
       {/* Bottom Nav Tier with Mega Menus */}
-      <Navbar expand="lg" variant="dark" className="custom-navbar position-relative">
-        <Container fluid className="px-5 position-relative">
-          <Navbar.Brand as={Link} to="/" className="d-lg-none fw-bold text-white">
+      <Navbar expand="xl" variant="dark" className="custom-navbar position-relative">
+        <Container fluid className="px-3 px-xl-4 px-xxl-5 position-relative">
+          <Navbar.Brand as={Link} to="/" className="d-xl-none fw-bold text-white py-2">
             {siteData?.brand?.primary || 'thecollege'}<span style={{color: '#f26822'}}>{siteData?.brand?.accent || 'compass'}</span>
           </Navbar.Brand>
+          <div className="d-flex d-xl-none align-items-center gap-2 ms-auto me-2">
+            <Button
+              size="sm"
+              variant="outline-light"
+              className="rounded-pill px-2 fw-bold"
+              style={{ fontSize: '11px' }}
+              onClick={toggleLang}
+            >
+              {lang === 'en' ? 'हिंदी' : 'EN'}
+            </Button>
+          </div>
           <Navbar.Toggle aria-controls="main-navbar" className="border-0 shadow-none"/>
-          <Navbar.Collapse id="main-navbar">
-            <Nav className="me-auto align-items-lg-center">
+          <Navbar.Collapse id="main-navbar" className="navbar-collapse-custom">
+            <Form
+              className="d-xl-none my-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (headerSearch.trim() && student) {
+                  trackActivity('SEARCH', {
+                    pagePath: '/colleges',
+                    metadata: { q: headerSearch.trim(), filters: {}, source: 'header-mobile' },
+                  });
+                }
+                navigate(headerSearch.trim() ? `/colleges?q=${encodeURIComponent(headerSearch.trim())}` : '/colleges');
+              }}
+            >
+              <InputGroup size="sm">
+                <Form.Control
+                  type="search"
+                  placeholder={t('searchPlaceholderHeader')}
+                  value={headerSearch}
+                  onChange={(e) => setHeaderSearch(e.target.value)}
+                />
+                <Button type="submit" className="btn-search-orange">
+                  <FaSearch />
+                </Button>
+              </InputGroup>
+            </Form>
+            <Nav className="me-auto align-items-xl-center flex-xl-nowrap">
               
               {/* MBA MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MBA <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MBA <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="MBA streams">
                     {mbaTabs.map(tab => (
@@ -147,7 +183,7 @@ const Header = () => {
 
               {/* ENGINEERING MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">ENGINEERING <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/colleges" className="fw-semibold">ENGINEERING <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Engineering streams">
                     {engTabs.map(tab => (
@@ -188,7 +224,7 @@ const Header = () => {
 
               {/* MEDICAL MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MEDICAL <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/colleges" className="fw-semibold">MEDICAL <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Medical streams">
                     {medTabs.map(tab => (
@@ -229,7 +265,7 @@ const Header = () => {
 
               {/* DESIGN MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/colleges" className="fw-semibold">DESIGN <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/colleges" className="fw-semibold">DESIGN <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Design streams">
                     {desTabs.map(tab => (
@@ -270,7 +306,7 @@ const Header = () => {
 
               {/* MORE MEGA MENU (Sarkari) */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/rankings" className="fw-semibold">MORE <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/rankings" className="fw-semibold">MORE <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="More streams">
                     {moreTabs.map(tab => (
@@ -311,7 +347,7 @@ const Header = () => {
               
               {/* STUDY ABROAD MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/study-abroad" className="fw-semibold">STUDY ABROAD <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/study-abroad" className="fw-semibold">STUDY ABROAD <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Study Abroad streams">
                     {studyTabs.map(tab => (
@@ -352,7 +388,7 @@ const Header = () => {
 
               {/* COUNSELING MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/career" className="fw-semibold">COUNSELING <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/career" className="fw-semibold">COUNSELING <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Counseling services">
                     {counselingTabs.map(tab => (
@@ -395,9 +431,9 @@ const Header = () => {
                 </div>
               </div>
 
-              {/* thecollegecompass MEGA MENU */}
+              {/* ONLINE COURSES MEGA MENU */}
               <div className="nav-item">
-                <Nav.Link as={Link} to="/news" className="fw-semibold">thecollegecompass <span style={{fontSize: '10px'}}>▼</span></Nav.Link>
+                <Nav.Link as={Link} to="/courses" className="fw-semibold">ONLINE <span className="nav-chevron" aria-hidden="true">▼</span></Nav.Link>
                 <div className="mega-menu-wrapper text-start">
                   <div className="mega-sidebar" role="tablist" aria-label="Online Courses categories">
                     {onlineTabs.map(tab => (
@@ -437,26 +473,24 @@ const Header = () => {
               </div>
             </Nav>
             
-            <Nav className="ms-auto align-items-lg-center gap-2">
-              <Button
-                size="sm"
-                variant="outline-light"
-                className="d-lg-none rounded-pill px-2 fw-bold my-1"
-                onClick={toggleLang}
-              >
-                {lang === 'en' ? 'हिंदी' : 'EN'}
-              </Button>
-
+            <Nav className="ms-auto align-items-xl-center gap-2 flex-xl-nowrap py-2 py-xl-0">
               {student ? (
                 <>
-                  <Nav.Link as={Link} to="/student/dashboard" className="btn btn-sm btn-light text-primary fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
-                    <FaUserGraduate className="me-1" /> {student.name} <Badge bg="primary" className="ms-1">{student.studentCode}</Badge>
-                  </Nav.Link>
+                  <Button
+                    as={Link}
+                    to="/student/dashboard"
+                    size="sm"
+                    variant="light"
+                    className="nav-action-btn text-primary shadow-sm"
+                  >
+                    <FaUserGraduate />
+                    <span className="text-truncate" style={{ maxWidth: '110px' }}>{student.name}</span>
+                    <Badge bg="primary">{student.studentCode}</Badge>
+                  </Button>
                   <Button
                     variant="outline-light"
                     size="sm"
-                    className="rounded-pill px-2 py-1"
-                    style={{ fontSize: '12px' }}
+                    className="nav-action-btn"
                     onClick={logoutStudent}
                   >
                     {t('logout')}
@@ -464,31 +498,54 @@ const Header = () => {
                 </>
               ) : (
                 <>
-                  <Nav.Link as={Link} to="/student/login" className="text-white fw-semibold px-2" style={{ fontSize: '13px' }}>
+                  <Link to="/student/login" className="nav-link nav-action-link px-2">
                     {t('studentLogin')}
-                  </Nav.Link>
-                  <Nav.Link as={Link} to="/student/register" className="btn btn-sm btn-outline-warning text-warning fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
+                  </Link>
+                  <Button
+                    as={Link}
+                    to="/student/register"
+                    size="sm"
+                    variant="outline-warning"
+                    className="nav-action-btn text-warning"
+                  >
                     {t('studentRegister')}
-                  </Nav.Link>
+                  </Button>
                 </>
               )}
 
               {currentUser ? (
                 <>
-                  <span className="text-white-50 me-1 small d-none d-xl-inline">
-                    <strong className="text-white">{currentUser.name}</strong> (<span className="text-warning fw-bold">{currentUser.role.toUpperCase()}</span>)
+                  <span
+                    className="text-white small d-none d-xxl-inline-flex align-items-center gap-1 text-nowrap px-2 py-1 rounded-pill"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.12)', fontSize: '11px' }}
+                  >
+                    <strong>{currentUser.name}</strong>
+                    <Badge bg="warning" text="dark">{currentUser.role.toUpperCase()}</Badge>
                   </span>
-                  <Nav.Link as={Link} to="/admin" className="btn btn-sm btn-warning text-dark fw-bold px-3 py-1 rounded-pill" style={{ fontSize: '12px' }}>
-                    ⚙️ {t('adminCrm')}
-                  </Nav.Link>
-                  <Button variant="danger" size="sm" className="rounded-pill px-3 py-1 fw-bold" style={{ fontSize: '12px', border: 'none' }} onClick={handleLogout}>
-                    {t('logout')}
+                  <Button
+                    as={Link}
+                    to="/admin"
+                    size="sm"
+                    variant="warning"
+                    className="nav-action-btn shadow-sm"
+                  >
+                    <FaCog />
+                    <span>{t('adminCrm')}</span>
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    className="nav-action-btn border-0 shadow-sm"
+                    onClick={handleLogout}
+                  >
+                    <FaSignOutAlt />
+                    <span>{t('logout')}</span>
                   </Button>
                 </>
               ) : (
-                <Button variant="link" as={Link} to="/admin" className="text-white-50 fw-semibold text-decoration-none px-2" style={{ fontSize: '12px' }}>
+                <Link to="/admin" className="nav-link nav-action-link px-2 opacity-75">
                   {t('adminCrmLogin')}
-                </Button>
+                </Link>
               )}
             </Nav>
           </Navbar.Collapse>
