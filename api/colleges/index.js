@@ -329,21 +329,27 @@ export default async function handler(req, res) {
 
       if (q && String(q).trim()) {
         const rawQ = String(q).toLowerCase().trim();
-        const rawTokens = rawQ.replace(/[^\w\s.]/g, ' ').split(/\s+/).filter((t) => t.length > 1 && !STOP_WORDS.has(t));
-        const searchableExpr = `LOWER(CONCAT_WS(' ', name, short_name, city, location, state, country, type, ownership, about, exams_accepted, courses::text))`;
-
-        if (rawTokens.length > 0) {
-          for (const tok of rawTokens.slice(0, 6)) {
-            const synonyms = expandSearchToken(tok);
-            const orParts = synonyms.map((syn) => {
-              params.push(`%${syn}%`);
-              return `${searchableExpr} LIKE $${p++}`;
-            });
-            conditions.push(`(${orParts.join(' OR ')})`);
-          }
+        const adminNumericId = isAdminView ? rawQ.replace(/^#/, '') : '';
+        if (isAdminView && /^\d+$/.test(adminNumericId)) {
+          params.push(parseInt(adminNumericId, 10));
+          conditions.push(`id = $${p++}`);
         } else {
-          params.push(`%${rawQ}%`);
-          conditions.push(`${searchableExpr} LIKE $${p++}`);
+          const rawTokens = rawQ.replace(/[^\w\s.]/g, ' ').split(/\s+/).filter((t) => t.length > 1 && !STOP_WORDS.has(t));
+          const searchableExpr = `LOWER(CONCAT_WS(' ', name, short_name, city, location, state, country, type, ownership, about, exams_accepted, courses::text))`;
+
+          if (rawTokens.length > 0) {
+            for (const tok of rawTokens.slice(0, 6)) {
+              const synonyms = expandSearchToken(tok);
+              const orParts = synonyms.map((syn) => {
+                params.push(`%${syn}%`);
+                return `${searchableExpr} LIKE $${p++}`;
+              });
+              conditions.push(`(${orParts.join(' OR ')})`);
+            }
+          } else {
+            params.push(`%${rawQ}%`);
+            conditions.push(`${searchableExpr} LIKE $${p++}`);
+          }
         }
       }
 

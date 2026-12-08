@@ -8,6 +8,7 @@ import {
 } from 'react-icons/fa';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import { CollegeContext } from '../contexts/CollegeContext';
+import { SiteContext } from '../contexts/SiteContext';
 import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import { useToast } from '../contexts/ToastContext';
 import CollegeImg from '../components/CollegeImg';
@@ -20,6 +21,7 @@ const CollegeDetail = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { fetchCollegeById, submitLead, submitReview } = useContext(CollegeContext);
+  const { siteData } = useContext(SiteContext);
   const { student, savedIds, toggleSaveCollege, trackActivity } = useContext(StudentAuthContext);
   const { showToast } = useToast();
   const { t } = useTranslation();
@@ -534,7 +536,7 @@ const CollegeDetail = () => {
                       Students admitted to <strong>{college.name}</strong> (Rank #{college.ranking || 100}) can apply for central, state, and merit-cum-means financial aid programs:
                     </p>
                     <Row className="g-3 mb-4">
-                      {NATIONAL_SCHOLARSHIPS.slice(0, 4).map((sch) => (
+                      {(Array.isArray(siteData?.scholarships) && siteData.scholarships.length > 0 ? siteData.scholarships : NATIONAL_SCHOLARSHIPS).slice(0, 4).map((sch) => (
                         <Col md={6} key={sch.id}>
                           <div className="p-3 border rounded bg-light h-100">
                             <Badge bg="primary" className="mb-2">{sch.category}</Badge>

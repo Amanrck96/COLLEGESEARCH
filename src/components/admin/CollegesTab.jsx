@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { Card, Form, Table, Button, Badge, InputGroup, Spinner, Modal, Row, Col } from 'react-bootstrap';
-import { FaPlus, FaEdit, FaTrash, FaSearch, FaSyncAlt, FaImage } from 'react-icons/fa';
+import { FaPlus, FaEdit, FaTrash, FaSearch, FaSyncAlt, FaImage, FaExternalLinkAlt } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
 import { CollegeContext } from '../../contexts/CollegeContext';
+import { uploadImageFile } from '../../utils/uploadHelper';
+
+const EMPTY_COURSE_ROW = {
+  title: '',
+  duration: '4 Years',
+  fees: '',
+  eligibility: 'As per norms',
+};
 
 const EMPTY_FORM = {
   name: '',
@@ -15,18 +24,20 @@ const EMPTY_FORM = {
   email: '',
   website: '',
   type: 'Private',
+  ownership: '',
   ranking: 100,
   rating: 4.5,
   fees: '',
   highestPackage: '',
   averagePackage: '',
   placements: '',
+  topRecruiters: '',
   exams: '',
   about: '',
   img: '',
   published: true,
   featured: false,
-  coursesText: '',
+  coursesList: [],
 };
 
 const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
@@ -72,6 +83,16 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
 
   const openEdit = (c) => {
     setEditingId(c.id);
+    const parsedCourses = Array.isArray(c.courses)
+      ? c.courses
+          .map((cr) => ({
+            title: cr.title || cr.name || '',
+            duration: cr.duration || 'Full Time',
+            fees: cr.fees || cr.fee || c.fees || '',
+            eligibility: cr.eligibility || 'As per norms',
+          }))
+          .filter((cr) => cr.title)
+      : [];
     setForm({
       name: c.name || '',
       shortName: c.shortName || '',
@@ -84,18 +105,20 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
       email: c.email || '',
       website: c.website || '',
       type: c.type || 'Private',
+      ownership: c.ownership || '',
       ranking: c.ranking || 100,
       rating: c.rating || 4.5,
       fees: c.fees || '',
       highestPackage: c.highestPackage || '',
       averagePackage: c.averagePackage || '',
       placements: c.placements || '',
+      topRecruiters: c.topRecruiters || '',
       exams: c.exams || '',
       about: c.about || '',
       img: c.img || '',
       published: c.published !== false,
       featured: c.featured === true,
-      coursesText: (c.courses || []).map((cr) => cr.title || cr.name).filter(Boolean).join(' | '),
+      coursesList: parsedCourses,
     });
     setShowModal(true);
   };
@@ -105,18 +128,12 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
     if (!file) return;
     setUploadingImg(true);
     try {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const res = await uploadImage({
-        dataUrl,
-        filename: form.name || file.name.replace(/\.[^.]+$/, ''),
-      });
-      setForm((p) => ({ ...p, img: res.url }));
-      showToast(`Uploaded campus image via ${res.provider}!`, 'success');
+      const url = await uploadImageFile(
+        ({ dataUrl, filename }) => uploadImage({ dataUrl, filename: form.name || filename }),
+        file
+      );
+      setForm((p) => ({ ...p, img: url }));
+      showToast('Uploaded campus image to cloud storage!', 'success');
     } catch (err) {
       showToast(err.message || 'Image upload failed (check Blob/Supabase env keys)', 'error');
     } finally {
@@ -124,21 +141,58 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
     }
   };
 
+  const updateCourseRow = (idx, key, val) => {
+    setForm((p) => ({
+      ...p,
+      coursesList: (p.coursesList || []).map((row, i) => (i === idx ? { ...row, [key]: val } : row)),
+    }));
+  };
+
+  const addCourseRow = () => {
+    setForm((p) => ({
+      ...p,
+      coursesList: [
+        ...(p.coursesList || []),
+        { ...EMPTY_COURSE_ROW, fees: p.fees || '' },
+      ],
+    }));
+  };
+
+  const removeCourseRow = (idx) => {
+    setForm((p) => ({
+      ...p,
+      coursesList: (p.coursesList || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const applyBaseFeeToAllCourses = () => {
+    if (!form.fees?.trim()) {
+      showToast('Enter a Summary Fees amount above first.', 'warning');
+      return;
+    }
+    setForm((p) => ({
+      ...p,
+      coursesList: (p.coursesList || []).map((row) => ({ ...row, fees: p.fees.trim() })),
+    }));
+    showToast(`Applied "${form.fees.trim()}" to all ${(form.coursesList || []).length} courses. Click Save Changes to persist.`, 'info');
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const courses = form.coursesText
-        ? form.coursesText.split(/[|;]/).map((s) => s.trim()).filter(Boolean).map((title) => ({
-            title,
-            duration: 'Full Time',
-            fees: form.fees || 'Contact Institute',
-            eligibility: 'As per norms',
-          }))
-        : [];
+      const courses = (form.coursesList || [])
+        .map((cr) => ({
+          title: String(cr.title || '').trim(),
+          duration: String(cr.duration || 'Full Time').trim(),
+          fees: String(cr.fees || form.fees || 'Contact Institute').trim(),
+          eligibility: String(cr.eligibility || 'As per norms').trim(),
+        }))
+        .filter((cr) => cr.title);
 
+      const { coursesList: _unused, ...restForm } = form;
       const payload = {
-        ...form,
+        ...restForm,
         location: form.location || form.city,
         ranking: Number(form.ranking) || 100,
         rating: Number(form.rating) || 4.5,
@@ -183,7 +237,7 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
           <InputGroup size="sm">
             <InputGroup.Text className="bg-light"><FaSearch className="text-muted" /></InputGroup.Text>
             <Form.Control
-              placeholder="Search colleges by name, city, state..."
+              placeholder="Search colleges by ID (#161), name, city, state..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
@@ -246,11 +300,22 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
                     {c.featured && <Badge bg="warning" text="dark">Featured</Badge>}
                   </td>
                   <td className="text-end text-nowrap">
+                    <Button
+                      as={Link}
+                      to={`/colleges/${c.id}`}
+                      target="_blank"
+                      size="sm"
+                      variant="link"
+                      className="text-secondary p-1"
+                      title="Open Live Public Page"
+                    >
+                      <FaExternalLinkAlt size={12} />
+                    </Button>
                     {canEdit && (
-                      <Button size="sm" variant="link" className="text-primary p-1" onClick={() => openEdit(c)}><FaEdit /></Button>
+                      <Button size="sm" variant="link" className="text-primary p-1" onClick={() => openEdit(c)} title="Edit College & Fees"><FaEdit /></Button>
                     )}
                     {canDelete && (
-                      <Button size="sm" variant="link" className="text-danger p-1" onClick={() => handleDelete(c.id, c.name)}><FaTrash /></Button>
+                      <Button size="sm" variant="link" className="text-danger p-1" onClick={() => handleDelete(c.id, c.name)} title="Delete College"><FaTrash /></Button>
                     )}
                   </td>
                 </tr>
@@ -273,9 +338,9 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
       )}
 
       {/* Add / Edit College Modal */}
-      <Modal show={showModal} onHide={() => setShowModal(false)} size="lg" centered>
+      <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered>
         <Modal.Header closeButton>
-          <Modal.Title className="fw-bold text-primary">{editingId ? 'Edit College' : 'Add New College'}</Modal.Title>
+          <Modal.Title className="fw-bold text-primary">{editingId ? `Edit College #${editingId}` : 'Add New College'}</Modal.Title>
         </Modal.Header>
         <Form onSubmit={handleSave}>
           <Modal.Body style={{ maxHeight: '75vh', overflowY: 'auto' }}>
@@ -324,7 +389,7 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
                 <Form.Control type="number" step="0.1" max="5" min="0" value={form.rating} onChange={(e) => setForm((p) => ({ ...p, rating: e.target.value }))} />
               </Col>
               <Col md={4}>
-                <Form.Label className="small fw-semibold">Fees</Form.Label>
+                <Form.Label className="small fw-semibold">Summary Fee Range</Form.Label>
                 <Form.Control placeholder="₹2.5 Lakhs/Year" value={form.fees} onChange={(e) => setForm((p) => ({ ...p, fees: e.target.value }))} />
               </Col>
               <Col md={4}>
@@ -335,17 +400,115 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
                 <Form.Label className="small fw-semibold">Average Package</Form.Label>
                 <Form.Control placeholder="₹8.5 LPA" value={form.averagePackage} onChange={(e) => setForm((p) => ({ ...p, averagePackage: e.target.value }))} />
               </Col>
+              <Col md={4}>
+                <Form.Label className="small fw-semibold">Phone</Form.Label>
+                <Form.Control value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+              </Col>
+              <Col md={4}>
+                <Form.Label className="small fw-semibold">Email</Form.Label>
+                <Form.Control value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+              </Col>
+              <Col md={4}>
+                <Form.Label className="small fw-semibold">Official Website</Form.Label>
+                <Form.Control placeholder="https://..." value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} />
+              </Col>
               <Col md={6}>
                 <Form.Label className="small fw-semibold">Exams Accepted</Form.Label>
                 <Form.Control placeholder="JEE Main, CAT, MHT CET" value={form.exams} onChange={(e) => setForm((p) => ({ ...p, exams: e.target.value }))} />
               </Col>
               <Col md={6}>
-                <Form.Label className="small fw-semibold">Official Website</Form.Label>
-                <Form.Control placeholder="https://..." value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} />
+                <Form.Label className="small fw-semibold">Top Recruiters / Placement Note</Form.Label>
+                <Form.Control placeholder="TCS, Infosys, Microsoft..." value={form.topRecruiters} onChange={(e) => setForm((p) => ({ ...p, topRecruiters: e.target.value }))} />
               </Col>
+
+              {/* Structured Courses, Fees / Amounts, Duration & Eligibility Editor */}
               <Col md={12}>
-                <Form.Label className="small fw-semibold">Courses Offered (separate by | )</Form.Label>
-                <Form.Control placeholder="B.Tech CSE | MBA Business Analytics | BBA" value={form.coursesText} onChange={(e) => setForm((p) => ({ ...p, coursesText: e.target.value }))} />
+                <Card className="p-3 bg-light border">
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                      <Form.Label className="small fw-bold mb-0 text-primary">
+                        Courses, Fees / Amounts, Duration &amp; Eligibility ({(form.coursesList || []).length})
+                      </Form.Label>
+                      <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                        Edit individual course fees (amount), duration, and eligibility shown on the public Courses &amp; Fees tab.
+                      </div>
+                    </div>
+                    <div className="d-flex gap-2 flex-wrap">
+                      {(form.coursesList || []).length > 0 && (
+                        <Button type="button" size="sm" variant="outline-secondary" className="rounded-pill px-3" onClick={applyBaseFeeToAllCourses}>
+                          Apply Summary Fee to All
+                        </Button>
+                      )}
+                      <Button type="button" size="sm" variant="primary" className="rounded-pill px-3" onClick={addCourseRow}>
+                        <FaPlus className="me-1" /> Add Course
+                      </Button>
+                    </div>
+                  </div>
+
+                  {(form.coursesList || []).length > 0 ? (
+                    <div className="table-responsive" style={{ maxHeight: '260px', overflowY: 'auto' }}>
+                      <Table size="sm" bordered className="bg-white align-middle mb-0 small">
+                        <thead className="table-light sticky-top">
+                          <tr>
+                            <th style={{ minWidth: '180px' }}>Program / Course Name</th>
+                            <th style={{ minWidth: '110px' }}>Duration</th>
+                            <th style={{ minWidth: '165px' }}>Fees / Amount</th>
+                            <th style={{ minWidth: '170px' }}>Eligibility</th>
+                            <th style={{ width: '42px' }} />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(form.coursesList || []).map((cr, idx) => (
+                            <tr key={idx}>
+                              <td>
+                                <Form.Control
+                                  size="sm"
+                                  required
+                                  value={cr.title}
+                                  placeholder="e.g. B.Tech in CSE"
+                                  onChange={(e) => updateCourseRow(idx, 'title', e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <Form.Control
+                                  size="sm"
+                                  value={cr.duration}
+                                  placeholder="4 Years"
+                                  onChange={(e) => updateCourseRow(idx, 'duration', e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <Form.Control
+                                  size="sm"
+                                  value={cr.fees}
+                                  placeholder="₹4.5 Lakhs - ₹8.5 Lakhs"
+                                  onChange={(e) => updateCourseRow(idx, 'fees', e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <Form.Control
+                                  size="sm"
+                                  value={cr.eligibility}
+                                  placeholder="10+2 with 60% PCM"
+                                  onChange={(e) => updateCourseRow(idx, 'eligibility', e.target.value)}
+                                />
+                              </td>
+                              <td className="text-center">
+                                <Button type="button" size="sm" variant="link" className="text-danger p-0" onClick={() => removeCourseRow(idx)} title="Remove Course">
+                                  <FaTrash />
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <div className="text-muted small py-2 text-center bg-white rounded border">
+                      No courses listed yet. Click <strong>+ Add Course</strong> to add programs with custom fee amounts.
+                    </div>
+                  )}
+                </Card>
               </Col>
               <Col md={12}>
                 <Form.Label className="small fw-semibold">About Institution</Form.Label>
