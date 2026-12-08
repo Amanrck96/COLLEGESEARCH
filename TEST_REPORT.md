@@ -1,8 +1,8 @@
 # TheCollegeCompass — Live Verification & QA Test Report
 
 - **Live Production URL**: `https://thecollegecompass.vercel.app`
-- **Latest Production Deployment Commit**: `c7a7313` (also verified `e2a0859`, plus historical deployment `dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c`)
-- **Verification Timestamps**: `2026-12-08T07:38:26Z` (BUG 1 & BUG 2 live Chrome + API suites after final polish), `2026-12-07T07:31:32.908Z` (C1–C4 post-deploy suite), `2026-12-07T09:47:37Z` (Full-control CRM API suite), & `2026-12-07T09:58:07Z` (Chrome DevTools live browser QA)
+- **Latest Production Deployment Commit**: `f7d2ab2` (navbar UI/UX & chat widget fix), `3bcce54` (uniform card image height), `c7a7313` (BUG 1 & BUG 2 fixes), plus historical deployment `dpl_4V2unTstgLXCH8Sp5XW6EfVAGY6c`
+- **Verification Timestamps**: `2026-12-08T08:57:23Z` (Navbar UI/UX & uniform image Chrome audit), `2026-12-08T07:38:26Z` (BUG 1 & BUG 2 live Chrome + API suites), `2026-12-07T07:31:32.908Z` (C1–C4 post-deploy suite), `2026-12-07T09:47:37Z` (Full-control CRM API suite), & `2026-12-07T09:58:07Z` (Chrome DevTools live browser QA)
 - **Test Status**: **ALL VERIFIED CHECKS PASSED (0 FAILURES)**
 
 ---
@@ -137,6 +137,7 @@ Verified end-to-end flows (`POST /api/students?action=register|login|track|save|
 | **Study Abroad Menu Link (`/study-abroad?q=USA`)** | [before_bug2_study_abroad_404.png](./docs/screenshots/before_bug2_study_abroad_404.png) | [after_bug2_study_abroad_fixed.png](./docs/screenshots/after_bug2_study_abroad_fixed.png) |
 | **Mobile `390x844` Filter Layout** | — | [after_mobile_filters_header.png](./docs/screenshots/after_mobile_filters_header.png) & [after_mobile_chips_cards.png](./docs/screenshots/after_mobile_chips_cards.png) |
 | **Admin CRM Fee Editor & Excel `>50%` Warning** | — | [after_admin_fee_editor.png](./docs/screenshots/after_admin_fee_editor.png) & [after_admin_excel_duplicate_warning.png](./docs/screenshots/after_admin_excel_duplicate_warning.png) |
+| **Navbar UI/UX (1440px, 1280px, 390px)** | [before_navbar_wrapped_admin_blob.png](./docs/screenshots/before_navbar_wrapped_admin_blob.png) | [after_navbar_desktop_1440px.png](./docs/screenshots/after_navbar_desktop_1440px.png), [after_navbar_laptop_1280px.png](./docs/screenshots/after_navbar_laptop_1280px.png), [after_navbar_mobile_390px.png](./docs/screenshots/after_navbar_mobile_390px.png) |
 
 ---
 
