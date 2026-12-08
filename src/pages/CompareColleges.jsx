@@ -5,6 +5,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { CollegeContext } from '../contexts/CollegeContext';
 import { StudentAuthContext } from '../contexts/StudentAuthContext';
 import CollegeImg from '../components/CollegeImg';
+import { formatFeeDisplay } from '../../shared/feeUtils';
 
 const CompareColleges = () => {
   const { fetchColleges } = useContext(CollegeContext);
@@ -193,7 +194,7 @@ const CompareColleges = () => {
                 </tr>
                 <tr>
                   <td className="fw-semibold">Annual / Program Fees</td>
-                  {selectedColleges.map((c) => <td key={c.id}>{c.fees || 'Contact Institute'}</td>)}
+                  {selectedColleges.map((c) => <td key={c.id}>{formatFeeDisplay(c)}</td>)}
                 </tr>
                 <tr>
                   <td className="fw-semibold">Average Package</td>

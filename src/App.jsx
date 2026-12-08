@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useContext, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './index.css';
 
@@ -26,6 +26,7 @@ const StudentRegister = lazy(() => import('./pages/StudentRegister'));
 const StudentLogin = lazy(() => import('./pages/StudentLogin'));
 const StudentForgotPassword = lazy(() => import('./pages/StudentForgotPassword'));
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
+const StudyAbroad = lazy(() => import('./pages/StudyAbroad'));
 
 import { CollegeProvider } from './contexts/CollegeContext';
 import { SiteProvider } from './contexts/SiteContext';
@@ -125,6 +126,8 @@ function App() {
                         <Route path="/compare" element={<CompareColleges />} />
                         <Route path="/contact" element={<Contact />} />
                         <Route path="/about" element={<About />} />
+                        <Route path="/study-abroad" element={<StudyAbroad />} />
+                        <Route path="/tools/*" element={<Navigate to="/exams?q=CAT" replace />} />
                         <Route path="/admin/*" element={<Admin />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>

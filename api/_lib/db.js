@@ -60,6 +60,9 @@ const SCHEMA_STATEMENTS = [
     about TEXT NOT NULL DEFAULT '',
     ranking INTEGER NOT NULL DEFAULT 100,
     fees TEXT NOT NULL DEFAULT '',
+    fee_min NUMERIC,
+    fee_max NUMERIC,
+    fee_currency TEXT NOT NULL DEFAULT 'INR',
     exams_accepted TEXT NOT NULL DEFAULT '',
     highest_package TEXT NOT NULL DEFAULT '',
     average_package TEXT NOT NULL DEFAULT '',
@@ -82,6 +85,10 @@ const SCHEMA_STATEMENTS = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   `CREATE INDEX IF NOT EXISTS idx_colleges_active_pub ON colleges (is_active, published)`,
+  `ALTER TABLE colleges ADD COLUMN IF NOT EXISTS fee_min NUMERIC`,
+  `ALTER TABLE colleges ADD COLUMN IF NOT EXISTS fee_max NUMERIC`,
+  `ALTER TABLE colleges ADD COLUMN IF NOT EXISTS fee_currency TEXT NOT NULL DEFAULT 'INR'`,
+  `CREATE INDEX IF NOT EXISTS idx_colleges_fee_range ON colleges (fee_min, fee_max)`,
   `CREATE INDEX IF NOT EXISTS idx_colleges_state_city ON colleges (state, city)`,
   `CREATE INDEX IF NOT EXISTS idx_colleges_ranking_rating ON colleges (ranking ASC, rating DESC)`,
   `CREATE TABLE IF NOT EXISTS college_images (

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext, useRef } from 'react';
 import { Container, Row, Col, Card, Form, Badge, Button, InputGroup, Spinner, Modal } from 'react-bootstrap';
 import { motion } from 'framer-motion';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FaSearch, FaMapMarkerAlt, FaStar, FaFilter, FaExchangeAlt, FaBookmark, FaRegBookmark, FaMagic } from 'react-icons/fa';
+import { FaSearch, FaMapMarkerAlt, FaStar, FaFilter, FaExchangeAlt, FaBookmark, FaRegBookmark, FaMagic, FaTimes, FaUndoAlt } from 'react-icons/fa';
 
 import { CollegeContext } from '../contexts/CollegeContext';
 import { StudentAuthContext } from '../contexts/StudentAuthContext';
@@ -10,6 +10,42 @@ import { useToast } from '../contexts/ToastContext';
 import { useTranslation } from '../utils/i18n';
 import CollegeImg from '../components/CollegeImg';
 import { getCampusFallback } from '../utils/campusFallback';
+import { formatFeeDisplay, formatSingleFee } from '../../shared/feeUtils';
+
+const FEE_SLIDER_MAX = 2500000;
+const FEE_SLIDER_STEP = 25000;
+
+const sanitizeFilterText = (val) => {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (['unknown', 'undefined', 'null', 'n/a', 'na', 'none', 'all'].includes(s.toLowerCase())) return '';
+  return s;
+};
+
+const shortStreamName = (val) => {
+  const s = sanitizeFilterText(val);
+  if (!s) return '';
+  return s.replace(/\s*\([^)]*\)\s*/g, '').trim();
+};
+
+const formatFeeChipLabel = (minFee, maxFee, legacyRange) => {
+  const minN = minFee ? Number(minFee) : 0;
+  const maxN = maxFee ? Number(maxFee) : 0;
+  if (minN > 0 || (maxN > 0 && maxN < FEE_SLIDER_MAX)) {
+    if (minN > 0 && maxN > 0 && maxN < FEE_SLIDER_MAX) {
+      return `${formatSingleFee(minN, 'INR')}–${formatSingleFee(maxN, 'INR')}`;
+    }
+    if (minN > 0) return `${formatSingleFee(minN, 'INR')}+`;
+    if (maxN > 0) return `Up to ${formatSingleFee(maxN, 'INR')}`;
+  }
+  const legacyLabels = {
+    under_1: 'Under ₹1L',
+    '1_3': '₹1L–₹3L',
+    '3_5': '₹3L–₹5L',
+    above_5: 'Above ₹5L',
+  };
+  return legacyLabels[legacyRange] || '';
+};
 
 const DEFAULT_STATES = [
   'Andhra Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Delhi', 'Delhi NCR',
@@ -55,23 +91,73 @@ const Colleges = () => {
   const [leadCourse, setLeadCourse] = useState('');
   const [leadSubmitting, setLeadSubmitting] = useState(false);
 
-  const searchTerm = searchParams.get('q') || '';
-  const filterCountry = searchParams.get('country') || '';
-  const filterState = searchParams.get('state') || '';
-  const filterCity = searchParams.get('city') || '';
-  const filterCourse = searchParams.get('course') || '';
-  const filterFeeRange = searchParams.get('feeRange') || '';
-  const filterRating = searchParams.get('rating') || '';
-  const filterPlacement = searchParams.get('placement') || '';
-  const filterHostel = searchParams.get('hostel') || '';
-  const filterType = searchParams.get('type') || '';
-  const sortBy = searchParams.get('sortBy') || 'rating';
-  const currentPage = parseInt(searchParams.get('page') || '1', 10);
+  const searchTerm = sanitizeFilterText(searchParams.get('q'));
+  const filterCountry = sanitizeFilterText(searchParams.get('country'));
+  const filterState = sanitizeFilterText(searchParams.get('state'));
+  const filterCity = sanitizeFilterText(searchParams.get('city'));
+  const filterCourse = sanitizeFilterText(searchParams.get('course'));
+  const filterFeeRange = sanitizeFilterText(searchParams.get('feeRange'));
+  const filterMinFee = sanitizeFilterText(searchParams.get('minFee'));
+  const filterMaxFee = sanitizeFilterText(searchParams.get('maxFee'));
+  const filterRating = sanitizeFilterText(searchParams.get('rating'));
+  const filterPlacement = sanitizeFilterText(searchParams.get('placement'));
+  const filterHostel = sanitizeFilterText(searchParams.get('hostel'));
+  const filterType = sanitizeFilterText(searchParams.get('type'));
+  const sortBy = sanitizeFilterText(searchParams.get('sortBy')) || 'rating';
+  const currentPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
   const [localSearch, setLocalSearch] = useState(searchTerm);
+  const [sliderMin, setSliderMin] = useState(() => (filterMinFee ? Number(filterMinFee) : 0));
+  const [sliderMax, setSliderMax] = useState(() => (filterMaxFee ? Number(filterMaxFee) : FEE_SLIDER_MAX));
+  const feeDebounceRef = useRef(null);
 
   useEffect(() => {
     setLocalSearch(searchTerm);
   }, [searchTerm]);
+
+  useEffect(() => {
+    if (filterFeeRange === 'under_1') {
+      setSliderMin(0);
+      setSliderMax(100000);
+    } else if (filterFeeRange === '1_3') {
+      setSliderMin(100000);
+      setSliderMax(300000);
+    } else if (filterFeeRange === '3_5') {
+      setSliderMin(300000);
+      setSliderMax(500000);
+    } else if (filterFeeRange === 'above_5') {
+      setSliderMin(500000);
+      setSliderMax(FEE_SLIDER_MAX);
+    } else {
+      setSliderMin(filterMinFee ? Number(filterMinFee) : 0);
+      setSliderMax(filterMaxFee ? Number(filterMaxFee) : FEE_SLIDER_MAX);
+    }
+  }, [filterMinFee, filterMaxFee, filterFeeRange]);
+
+  const applyFeeBounds = (nextMinVal, nextMaxVal) => {
+    if (feeDebounceRef.current) {
+      clearTimeout(feeDebounceRef.current);
+      feeDebounceRef.current = null;
+    }
+    const cleanMin = Math.max(0, Math.min(FEE_SLIDER_MAX, Number(nextMinVal) || 0));
+    const cleanMax = Math.max(cleanMin, Math.min(FEE_SLIDER_MAX, Number(nextMaxVal) || FEE_SLIDER_MAX));
+    setSliderMin(cleanMin);
+    setSliderMax(cleanMax);
+    const next = new URLSearchParams(searchParams);
+    next.delete('feeRange');
+    if (cleanMin > 0) next.set('minFee', String(cleanMin));
+    else next.delete('minFee');
+    if (cleanMax < FEE_SLIDER_MAX) next.set('maxFee', String(cleanMax));
+    else next.delete('maxFee');
+    next.set('page', '1');
+    setSearchParams(next);
+  };
+
+  const scheduleFeeBounds = (nextMinVal, nextMaxVal) => {
+    if (feeDebounceRef.current) clearTimeout(feeDebounceRef.current);
+    feeDebounceRef.current = setTimeout(() => {
+      applyFeeBounds(nextMinVal, nextMaxVal);
+    }, 180);
+  };
 
   useEffect(() => {
     const trimmed = localSearch;
@@ -102,24 +188,51 @@ const Colleges = () => {
     setSearchParams(next);
   };
 
-  // Load distinct filter lists purely from Postgres API
+  // Load distinct filter lists purely from Postgres API (hiding empty options)
   const [dropdownData, setDropdownData] = useState({
     countries: ['India'],
     states: DEFAULT_STATES,
     citiesByState: {},
     courses: DEFAULT_COURSES,
+    types: [
+      { value: 'Private', label: 'Private' },
+      { value: 'Government', label: 'Public / Government' },
+      { value: 'Deemed', label: 'Deemed University' },
+      { value: 'National Importance', label: 'Institute of National Importance' },
+    ],
+    placementOptions: [
+      { value: 'above_15', label: 'Above ₹15 LPA' },
+      { value: 'above_10', label: 'Above ₹10 LPA' },
+      { value: 'above_5', label: 'Above ₹5 LPA' },
+    ],
+    ratingOptions: [
+      { value: '4.5', label: '★ 4.5 & Above' },
+      { value: '4', label: '★ 4.0 & Above' },
+      { value: '3.5', label: '★ 3.5 & Above' },
+      { value: '3', label: '★ 3.0 & Above' },
+    ],
+    hostelOptions: [
+      { value: 'yes', label: 'Available' },
+      { value: 'no', label: 'Not Listed / Day Campus' },
+    ],
+    feeBounds: { min: 0, max: FEE_SLIDER_MAX },
   });
 
   useEffect(() => {
     fetchFilters()
       .then((data) => {
         if (data) {
-          setDropdownData({
-            countries: data.countries?.length ? data.countries : ['India'],
-            states: data.states?.length ? data.states : DEFAULT_STATES,
+          setDropdownData((prev) => ({
+            countries: data.countries || prev.countries,
+            states: data.states || prev.states,
             citiesByState: data.citiesByState || {},
-            courses: data.courses?.length ? data.courses : DEFAULT_COURSES,
-          });
+            courses: data.courses || prev.courses,
+            types: data.types || prev.types,
+            placementOptions: data.placementOptions || prev.placementOptions,
+            ratingOptions: data.ratingOptions || prev.ratingOptions,
+            hostelOptions: data.hostelOptions || prev.hostelOptions,
+            feeBounds: data.feeBounds || prev.feeBounds,
+          }));
         }
       })
       .catch(() => {});
@@ -138,6 +251,8 @@ const Colleges = () => {
           city: filterCity,
           course: filterCourse,
           feeRange: filterFeeRange,
+          minFee: filterMinFee,
+          maxFee: filterMaxFee,
           rating: filterRating,
           placement: filterPlacement,
           hostel: filterHostel,
@@ -178,6 +293,8 @@ const Colleges = () => {
     filterCity,
     filterCourse,
     filterFeeRange,
+    filterMinFee,
+    filterMaxFee,
     filterRating,
     filterPlacement,
     filterHostel,
@@ -194,6 +311,8 @@ const Colleges = () => {
       ...(filterCity ? { city: filterCity } : {}),
       ...(filterCourse ? { course: filterCourse } : {}),
       ...(filterFeeRange ? { feeRange: filterFeeRange } : {}),
+      ...(filterMinFee ? { minFee: filterMinFee } : {}),
+      ...(filterMaxFee ? { maxFee: filterMaxFee } : {}),
       ...(filterRating ? { rating: filterRating } : {}),
       ...(filterPlacement ? { placement: filterPlacement } : {}),
       ...(filterHostel ? { hostel: filterHostel } : {}),
@@ -218,6 +337,8 @@ const Colleges = () => {
     filterCity,
     filterCourse,
     filterFeeRange,
+    filterMinFee,
+    filterMaxFee,
     filterRating,
     filterPlacement,
     filterHostel,
@@ -237,12 +358,74 @@ const Colleges = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [currentPage, filterCountry, filterState, filterCity, filterCourse, filterFeeRange, filterRating, filterPlacement, filterHostel, filterType, sortBy]);
+  }, [currentPage, filterCountry, filterState, filterCity, filterCourse, filterFeeRange, filterMinFee, filterMaxFee, filterRating, filterPlacement, filterHostel, filterType, sortBy]);
 
   const uniqueCities = filterState && dropdownData.citiesByState[filterState]
     ? dropdownData.citiesByState[filterState]
     : [];
   const totalPages = Math.ceil(totalColleges / itemsPerPage);
+
+  const resetAllFilters = () => {
+    setLocalSearch('');
+    setSliderMin(0);
+    setSliderMax(FEE_SLIDER_MAX);
+    setSearchParams(new URLSearchParams());
+  };
+
+  const feeFilterLabel = formatFeeChipLabel(filterMinFee, filterMaxFee, filterFeeRange);
+  const matchedTypeObj = (dropdownData.types || []).find((o) => o.value.toLowerCase() === filterType.toLowerCase());
+  const typeDisplayLabel = matchedTypeObj ? matchedTypeObj.label : sanitizeFilterText(filterType);
+  const matchedPlacementObj = (dropdownData.placementOptions || []).find((o) => o.value === filterPlacement);
+  const placementDisplayLabel = matchedPlacementObj ? matchedPlacementObj.label : sanitizeFilterText(filterPlacement);
+
+  const activeChips = [
+    searchTerm && { key: 'q', label: `Search: "${searchTerm}"`, onRemove: () => { setLocalSearch(''); updateParam('q', ''); } },
+    filterCountry && { key: 'country', label: `Country: ${filterCountry}`, onRemove: () => updateParam('country', '') },
+    filterState && { key: 'state', label: `State: ${filterState}`, onRemove: () => updateParam('state', '', true) },
+    filterCity && { key: 'city', label: `City: ${filterCity}`, onRemove: () => updateParam('city', '') },
+    filterCourse && { key: 'course', label: `Stream: ${shortStreamName(filterCourse)}`, onRemove: () => updateParam('course', '') },
+    feeFilterLabel && {
+      key: 'fee',
+      label: `Fees: ${feeFilterLabel}`,
+      onRemove: () => {
+        setSliderMin(0);
+        setSliderMax(FEE_SLIDER_MAX);
+        const next = new URLSearchParams(searchParams);
+        next.delete('feeRange');
+        next.delete('minFee');
+        next.delete('maxFee');
+        next.set('page', '1');
+        setSearchParams(next);
+      },
+    },
+    filterPlacement && { key: 'placement', label: `Placement: ${placementDisplayLabel}`, onRemove: () => updateParam('placement', '') },
+    filterHostel && { key: 'hostel', label: filterHostel === 'yes' ? 'Hostel: Available' : 'Hostel: Not Listed', onRemove: () => updateParam('hostel', '') },
+    filterType && { key: 'type', label: `Type: ${typeDisplayLabel}`, onRemove: () => updateParam('type', '') },
+    filterRating && { key: 'rating', label: `Rating: ${filterRating}+ ★`, onRemove: () => updateParam('rating', '') },
+  ].filter(Boolean);
+
+  const buildDynamicHeading = () => {
+    const streamTxt = shortStreamName(filterCourse);
+    const noun = streamTxt ? `${streamTxt} Colleges` : 'Colleges';
+    const typePrefix = typeDisplayLabel ? `${typeDisplayLabel} ` : '';
+    const locParts = [filterCity, filterState].filter(Boolean);
+    const locSuffix = locParts.length > 0
+      ? ` in ${locParts.join(', ')}`
+      : filterCountry
+      ? ` in ${filterCountry}`
+      : ' in India';
+    const extraParts = [
+      feeFilterLabel,
+      filterRating ? `${filterRating}+ ★` : '',
+      placementDisplayLabel,
+      filterHostel === 'yes' ? 'With Hostel' : filterHostel === 'no' ? 'No Hostel Listed' : '',
+      searchTerm ? `"${searchTerm}"` : '',
+    ].filter(Boolean);
+
+    if (activeChips.length === 0) return t('exploreColleges');
+    return `${typePrefix}${noun}${locSuffix}${extraParts.length > 0 ? ` · ${extraParts.join(' · ')}` : ''}`;
+  };
+  const dynamicHeading = buildDynamicHeading();
 
   const toggleCompare = (college) => {
     const id = typeof college === 'object' ? college.id : college;
@@ -313,11 +496,11 @@ const Colleges = () => {
     <div className="pt-2 bg-light min-vh-100">
       <Container className="py-5">
         <Row className="mb-4 align-items-center">
-          <Col md={6}>
-            <h2 className="fw-bold text-primary mb-2">{t('exploreColleges')}</h2>
-            <p className="text-muted">Live catalog powered directly by our central PostgreSQL database.</p>
+          <Col md={7}>
+            <h2 className="fw-bold text-primary mb-2" data-testid="colleges-dynamic-header">{dynamicHeading}</h2>
+            <p className="text-muted mb-0">Live catalog powered directly by our central PostgreSQL database.</p>
           </Col>
-          <Col md={6}>
+          <Col md={5}>
             <Form className="d-flex w-100" onSubmit={(e) => { e.preventDefault(); }}>
               <InputGroup className="shadow-sm">
                 <InputGroup.Text className="bg-white border-end-0"><FaSearch color="var(--primary)" /></InputGroup.Text>
@@ -404,23 +587,89 @@ const Colleges = () => {
                 </Form.Group>
 
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-semibold text-muted">Annual Fees</Form.Label>
-                  <Form.Select size="sm" value={filterFeeRange} onChange={(e) => updateParam('feeRange', e.target.value)}>
-                    <option value="">Any Fees</option>
-                    <option value="under_1">Under ₹1 Lakh/Year</option>
-                    <option value="1_3">₹1 Lakh - ₹3 Lakhs/Year</option>
-                    <option value="3_5">₹3 Lakhs - ₹5 Lakhs/Year</option>
-                    <option value="above_5">Above ₹5 Lakhs/Year</option>
-                  </Form.Select>
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <Form.Label className="small fw-semibold text-muted mb-0">Annual Fees Range</Form.Label>
+                    <Badge bg="light" text="primary" className="border small">
+                      {feeFilterLabel || 'Any Fees'}
+                    </Badge>
+                  </div>
+                  <div className="bg-light rounded p-2 border">
+                    <div className="d-flex justify-content-between small text-muted mb-1">
+                      <span>Min: <strong>{sliderMin > 0 ? formatSingleFee(sliderMin, 'INR') : '₹0'}</strong></span>
+                      <span>Max: <strong>{sliderMax >= FEE_SLIDER_MAX ? '₹25L+' : formatSingleFee(sliderMax, 'INR')}</strong></span>
+                    </div>
+                    <Form.Label htmlFor="fee-min-slider" className="visually-hidden">Minimum Annual Fee</Form.Label>
+                    <Form.Range
+                      id="fee-min-slider"
+                      data-testid="fee-min-slider"
+                      min={0}
+                      max={FEE_SLIDER_MAX - FEE_SLIDER_STEP}
+                      step={FEE_SLIDER_STEP}
+                      value={sliderMin}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        const clampedMax = Math.max(v, sliderMax);
+                        setSliderMin(v);
+                        if (v > sliderMax) setSliderMax(clampedMax);
+                        scheduleFeeBounds(v, clampedMax);
+                      }}
+                      onMouseUp={() => applyFeeBounds(sliderMin, sliderMax)}
+                      onTouchEnd={() => applyFeeBounds(sliderMin, sliderMax)}
+                    />
+                    <Form.Label htmlFor="fee-max-slider" className="visually-hidden">Maximum Annual Fee</Form.Label>
+                    <Form.Range
+                      id="fee-max-slider"
+                      data-testid="fee-max-slider"
+                      min={FEE_SLIDER_STEP}
+                      max={FEE_SLIDER_MAX}
+                      step={FEE_SLIDER_STEP}
+                      value={sliderMax}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        const clampedMin = Math.min(v, sliderMin);
+                        setSliderMax(v);
+                        if (v < sliderMin) setSliderMin(clampedMin);
+                        scheduleFeeBounds(clampedMin, v);
+                      }}
+                      onMouseUp={() => applyFeeBounds(sliderMin, sliderMax)}
+                      onTouchEnd={() => applyFeeBounds(sliderMin, sliderMax)}
+                    />
+                    <div className="d-flex flex-wrap gap-1 mt-1">
+                      {[
+                        { label: 'Under ₹1L', min: 0, max: 100000 },
+                        { label: '₹1L–₹3L', min: 100000, max: 300000 },
+                        { label: '₹3L–₹5L', min: 300000, max: 500000 },
+                        { label: '₹5L+', min: 500000, max: FEE_SLIDER_MAX },
+                      ].map((preset) => {
+                        const isActive =
+                          sliderMin === preset.min &&
+                          sliderMax === preset.max &&
+                          Boolean(feeFilterLabel);
+                        return (
+                          <Button
+                            key={preset.label}
+                            type="button"
+                            size="sm"
+                            variant={isActive ? 'primary' : 'outline-secondary'}
+                            className="py-0 px-2"
+                            style={{ fontSize: '11px' }}
+                            onClick={() => applyFeeBounds(preset.min, preset.max)}
+                          >
+                            {preset.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </Form.Group>
 
                 <Form.Group className="mb-3">
                   <Form.Label className="small fw-semibold text-muted">Average Package</Form.Label>
                   <Form.Select size="sm" value={filterPlacement} onChange={(e) => updateParam('placement', e.target.value)}>
                     <option value="">Any CTC Package</option>
-                    <option value="above_15">Above ₹15 LPA</option>
-                    <option value="above_10">Above ₹10 LPA</option>
-                    <option value="above_5">Above ₹5 LPA</option>
+                    {(dropdownData.placementOptions || []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </Form.Select>
                 </Form.Group>
 
@@ -428,8 +677,9 @@ const Colleges = () => {
                   <Form.Label className="small fw-semibold text-muted">Hostel</Form.Label>
                   <Form.Select size="sm" value={filterHostel} onChange={(e) => updateParam('hostel', e.target.value)}>
                     <option value="">Hostel (Any)</option>
-                    <option value="yes">Available</option>
-                    <option value="no">Not Available</option>
+                    {(dropdownData.hostelOptions || []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </Form.Select>
                 </Form.Group>
 
@@ -437,10 +687,9 @@ const Colleges = () => {
                   <Form.Label className="small fw-semibold text-muted">Ownership Type</Form.Label>
                   <Form.Select size="sm" value={filterType} onChange={(e) => updateParam('type', e.target.value)}>
                     <option value="">Any Type</option>
-                    <option value="government">Government / Public</option>
-                    <option value="private">Private</option>
-                    <option value="autonomous">Autonomous</option>
-                    <option value="deemed">Deemed University</option>
+                    {(dropdownData.types || []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </Form.Select>
                 </Form.Group>
 
@@ -448,14 +697,14 @@ const Colleges = () => {
                   <Form.Label className="small fw-semibold text-muted">Minimum Rating</Form.Label>
                   <Form.Select size="sm" value={filterRating} onChange={(e) => updateParam('rating', e.target.value)}>
                     <option value="">Any Rating</option>
-                    <option value="4.5">★ 4.5 & Above</option>
-                    <option value="4.0">★ 4.0 & Above</option>
-                    <option value="3.5">★ 3.5 & Above</option>
+                    {(dropdownData.ratingOptions || []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </Form.Select>
                 </Form.Group>
 
-                <Button variant="outline-primary" className="w-100 btn-sm rounded-pill mt-2" onClick={() => { setLocalSearch(''); setSearchParams(new URLSearchParams()); }}>
-                  Clear All Filters
+                <Button variant="outline-primary" className="w-100 btn-sm rounded-pill mt-2" onClick={resetAllFilters}>
+                  <FaUndoAlt className="me-1" /> Reset filters
                 </Button>
               </Form>
             </Card>
@@ -463,12 +712,23 @@ const Colleges = () => {
 
           {/* College Results */}
           <Col lg={9}>
-            <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-              <span className="text-muted fw-medium">
-                {Number(totalColleges).toLocaleString()} Colleges Found {searchTerm && `for "${searchTerm}"`}
+            <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <span className="text-muted fw-medium" data-testid="colleges-result-count">
+                {Number(totalColleges).toLocaleString()} Colleges Found{activeChips.length > 0 ? ` — ${dynamicHeading}` : ''}
               </span>
-              <div className="d-flex align-items-center">
-                <span className="me-2 text-muted small">Sort By:</span>
+              <div className="d-flex align-items-center gap-2">
+                {activeChips.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline-danger"
+                    className="rounded-pill px-3"
+                    data-testid="reset-filters-btn"
+                    onClick={resetAllFilters}
+                  >
+                    <FaUndoAlt className="me-1" /> Reset filters
+                  </Button>
+                )}
+                <span className="text-muted small">Sort By:</span>
                 <Form.Select size="sm" value={sortBy} onChange={(e) => updateParam('sortBy', e.target.value)} style={{ width: 'auto' }}>
                   <option value="rating">Highest Rating</option>
                   <option value="ranking">Top Ranked</option>
@@ -479,6 +739,27 @@ const Colleges = () => {
                 </Form.Select>
               </div>
             </div>
+
+            {activeChips.length > 0 && (
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-3 p-2 bg-white rounded border" data-testid="active-filter-chips">
+                <span className="small fw-semibold text-muted me-1">Active:</span>
+                {activeChips.map((chip) => (
+                  <Button
+                    key={chip.key}
+                    type="button"
+                    size="sm"
+                    variant="light"
+                    className="border rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 text-primary fw-medium"
+                    style={{ fontSize: '12px' }}
+                    onClick={chip.onRemove}
+                    title={`Remove ${chip.label}`}
+                  >
+                    <span>{chip.label}</span>
+                    <FaTimes aria-label={`Remove ${chip.label}`} style={{ fontSize: '10px' }} />
+                  </Button>
+                ))}
+              </div>
+            )}
 
             {loadError && (
               <div className="alert alert-danger">{loadError}</div>
@@ -549,20 +830,21 @@ const Colleges = () => {
                                   <img
                                     src={college.logo}
                                     alt=""
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                     style={{ width: '34px', height: '34px', objectFit: 'contain', borderRadius: '4px', border: '1px solid #eee', padding: '2px', backgroundColor: 'white', flexShrink: 0 }}
                                   />
                                 )}
                                 <Card.Title className="fw-bold text-primary mb-0" style={{ fontSize: '1.05rem', lineHeight: '1.25' }}>{college.name}</Card.Title>
                               </div>
-                              <Card.Text className="text-muted small mb-3">
+                              <Card.Text className="text-muted small mb-3" data-testid="college-card-location">
                                 <FaMapMarkerAlt className="me-1 text-danger" />
-                                {college.location || college.city}, {college.state}
+                                {[college.location || college.city, college.state].filter(Boolean).join(', ')}
                               </Card.Text>
 
                               <div className="bg-light p-3 rounded-3 mb-3 d-flex justify-content-between text-center align-items-center">
                                 <div>
                                   <div className="text-muted small mb-1">Fees</div>
-                                  <div className="fw-bold text-dark small">{college.fees || 'Contact Institute'}</div>
+                                  <div className="fw-bold text-dark small" data-testid="college-card-fees">{formatFeeDisplay(college)}</div>
                                 </div>
                                 <div>
                                   <div className="text-muted small mb-1">Avg Package</div>

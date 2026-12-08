@@ -15,6 +15,7 @@ import CollegeImg from '../components/CollegeImg';
 import CollegeMapView from '../components/CollegeMapView';
 import { useTranslation } from '../utils/i18n';
 import { NATIONAL_SCHOLARSHIPS } from './Scholarships';
+import { formatFeeDisplay } from '../../shared/feeUtils';
 
 const CollegeDetail = () => {
   const { id } = useParams();
@@ -236,6 +237,7 @@ const CollegeDetail = () => {
                     <img
                       src={college.logo}
                       alt={`${college.name} logo`}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       style={{ width: '64px', height: '64px', objectFit: 'contain', backgroundColor: 'white', borderRadius: '8px', padding: '4px' }}
                     />
                   )}
@@ -319,7 +321,7 @@ const CollegeDetail = () => {
                         <ul className="list-group list-group-flush border-top border-bottom">
                           <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">City / Location</span> {college.city || college.location}</li>
                           <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">State</span> {college.state || 'India'}</li>
-                          <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">Fees Overview</span> {college.fees || 'Contact Institute'}</li>
+                          <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">Fees Overview</span> {formatFeeDisplay(college)}</li>
                           <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">Ranking</span> #{college.ranking || 100}</li>
                           <li className="list-group-item d-flex justify-content-between text-muted"><span className="fw-medium text-dark">Established</span> {college.established || 'N/A'}</li>
                         </ul>
@@ -355,7 +357,12 @@ const CollegeDetail = () => {
                             <tr key={idx} className="text-center">
                               <td className="text-start fw-bold text-dark">{c.title || c.name}</td>
                               <td className="text-muted small">{c.duration || 'Full Time'}</td>
-                              <td className="text-dark fw-bold">{c.fees || c.fee || college.fees || 'Contact'}</td>
+                              <td className="text-dark fw-bold">
+                                {(() => {
+                                  const rawCf = c.fees || c.fee || '';
+                                  return rawCf ? formatFeeDisplay({ fees: rawCf, feeCurrency: college.feeCurrency }) : 'Fee not available';
+                                })()}
+                              </td>
                               <td className="text-muted small">{c.eligibility || 'As per norms'}</td>
                               <td>
                                 <Button

@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import { query, getPool, refreshSiteStatsSnapshot } from './db.js';
 import { downloadAndHostImage } from './storage.js';
 import { recordAuditLog } from './auth.js';
+import { parseFeeRange, computeCourseFeeRange, formatFeeDisplay, isPlaceholderFeeString } from '../../shared/feeUtils.js';
 
 export function normalizeSheetUrl(rawUrl) {
   const url = String(rawUrl || '').trim();
@@ -65,7 +66,7 @@ function parseCourses(raw, defaultFee = '') {
     .map((title) => ({
       title,
       duration: 'Full Time',
-      fees: defaultFee || 'Contact for details',
+      fees: defaultFee && !isPlaceholderFeeString(defaultFee) ? defaultFee : '',
       eligibility: 'As per institute norms',
     }));
 }
@@ -110,7 +111,25 @@ function extractNormalizedRow(rawRow, mapping = null) {
   const explicitKey = String(pickField(rawRow, mapping, 'college_id', ['external_key', 'externalKey', 'id', 'slug'])).trim();
   const imageUrl = String(pickField(rawRow, mapping, 'image_url', ['imageUrl', 'img', 'image', 'photo', 'campus_image'])).trim();
   const statusRaw = pickField(rawRow, mapping, 'status', ['is_active', 'active']);
-  const fees = String(pickField(rawRow, mapping, 'fees', ['fee', 'annual_fees', 'tuition'])).trim();
+  const rawFees = String(pickField(rawRow, mapping, 'fees', ['fee', 'annual_fees', 'tuition', 'fee_range'])).trim();
+  const rawFeeMin = pickField(rawRow, mapping, 'fee_min', ['feeMin', 'min_fee', 'minimum_fee']);
+  const rawFeeMax = pickField(rawRow, mapping, 'fee_max', ['feeMax', 'max_fee', 'maximum_fee']);
+  const rawCurrency = String(pickField(rawRow, mapping, 'fee_currency', ['feeCurrency', 'currency'])).trim().toUpperCase();
+  const rawCoursesInput = pickField(rawRow, mapping, 'courses', ['programs', 'streams']);
+  const parsedCourses = parseCourses(rawCoursesInput, isPlaceholderFeeString(rawFees) ? '' : rawFees);
+
+  let parsedFee = parseFeeRange({
+    feeMin: rawFeeMin,
+    feeMax: rawFeeMax,
+    feeCurrency: rawCurrency || undefined,
+    fees: rawFees,
+  });
+  if (parsedFee.feeMin == null && parsedCourses.length > 0) {
+    parsedFee = computeCourseFeeRange(parsedCourses, parsedFee.feeCurrency);
+  }
+  const fees = parsedFee.feeMin != null
+    ? formatFeeDisplay(parsedFee, '')
+    : (isPlaceholderFeeString(rawFees) ? '' : rawFees);
 
   const isActive = parseBool(statusRaw, true);
   const published = parseBool(pickField(rawRow, mapping, 'published', ['visible']), isActive);
@@ -138,6 +157,9 @@ function extractNormalizedRow(rawRow, mapping = null) {
     ownership: String(pickField(rawRow, mapping, 'ownership', ['type'])).trim(),
     about: String(pickField(rawRow, mapping, 'about', ['description', 'overview'])).trim(),
     fees,
+    feeMin: parsedFee.feeMin,
+    feeMax: parsedFee.feeMax,
+    feeCurrency: parsedFee.feeCurrency || 'INR',
     examsAccepted: String(pickField(rawRow, mapping, 'exams_accepted', ['exams', 'entrance_exam', 'entrance_exams'])).trim(),
     highestPackage: String(pickField(rawRow, mapping, 'highest_package', ['highestPackage', 'max_ctc'])).trim(),
     averagePackage: String(pickField(rawRow, mapping, 'average_package', ['averagePackage', 'avg_ctc'])).trim(),
@@ -146,7 +168,7 @@ function extractNormalizedRow(rawRow, mapping = null) {
     topRecruiters: String(pickField(rawRow, mapping, 'top_recruiters', ['topRecruiters', 'recruiters'])).trim(),
     established: String(pickField(rawRow, mapping, 'established', ['estd', 'year'])).trim(),
     facilities: parseFacilities(pickField(rawRow, mapping, 'facilities', ['amenities'])),
-    courses: parseCourses(pickField(rawRow, mapping, 'courses', ['programs', 'streams']), fees),
+    courses: parsedCourses,
     imageUrl,
     isActive,
     published,
@@ -280,8 +302,11 @@ export async function runCollegeSyncRows({
             published = $29,
             featured = $30,
             sync_source = $31,
+            fee_min = COALESCE($32, fee_min),
+            fee_max = COALESCE($33, fee_max),
+            fee_currency = COALESCE(NULLIF($34, ''), fee_currency),
             updated_at = NOW()
-          WHERE id = $32`,
+          WHERE id = $35`,
           [
             dto.name,
             dto.shortName,
@@ -314,6 +339,9 @@ export async function runCollegeSyncRows({
             dto.published,
             dto.featured,
             syncSource,
+            dto.feeMin,
+            dto.feeMax,
+            dto.feeCurrency,
             existing.id,
           ]
         );
@@ -328,9 +356,10 @@ export async function runCollegeSyncRows({
             phone, email, website, rating, ranking, type, ownership, about, fees,
             exams_accepted, highest_package, average_package, placements, highlights,
             top_recruiters, established, facilities, courses, image_url, source_image_url,
-            is_active, published, featured, verified, sync_source
+            is_active, published, featured, verified, sync_source,
+            fee_min, fee_max, fee_currency
           ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb,$26::jsonb,$27,$28,$29,$30,$31,TRUE,$32
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb,$26::jsonb,$27,$28,$29,$30,$31,TRUE,$32,$33,$34,$35
           ) RETURNING id`,
           [
             dto.externalKey,
@@ -365,6 +394,9 @@ export async function runCollegeSyncRows({
             dto.published,
             dto.featured,
             syncSource,
+            dto.feeMin,
+            dto.feeMax,
+            dto.feeCurrency,
           ]
         );
         targetCollegeId = ins.rows[0].id;

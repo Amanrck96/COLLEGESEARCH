@@ -1,3 +1,5 @@
+import { formatFeeDisplay, parseFeeRange, computeCourseFeeRange } from '../../shared/feeUtils.js';
+
 /**
  * Convert a PostgreSQL `colleges` row (with optional `images` array) into the API DTO.
  */
@@ -7,6 +9,28 @@ export function serializeCollege(row, images = null) {
   const galleryList = Array.isArray(images) && images.length > 0
     ? images.filter((i) => i.status === 'ACTIVE').map((i) => i.hosted_url)
     : (imgUrl ? [imgUrl] : []);
+
+  const courseList = Array.isArray(row.courses) ? row.courses : [];
+  const rawFees = row.fees || '';
+  const hasExplicitDbRange = row.fee_min != null || row.fee_max != null;
+  const parsedRange = hasExplicitDbRange
+    ? parseFeeRange({
+        feeMin: row.fee_min,
+        feeMax: row.fee_max,
+        feeCurrency: row.fee_currency || 'INR',
+        fees: rawFees,
+      })
+    : parseFeeRange({ fees: rawFees, feeCurrency: row.fee_currency || 'INR' });
+  const effectiveRange = parsedRange.feeMin != null
+    ? parsedRange
+    : computeCourseFeeRange(courseList, parsedRange.feeCurrency);
+  const formattedFees = formatFeeDisplay({
+    feeMin: effectiveRange.feeMin,
+    feeMax: effectiveRange.feeMax,
+    feeCurrency: effectiveRange.feeCurrency,
+    fees: rawFees,
+    courses: courseList,
+  });
 
   return {
     id: Number(row.id),
@@ -28,7 +52,11 @@ export function serializeCollege(row, images = null) {
     ownership: row.ownership || '',
     about: row.about || '',
     ranking: Number(row.ranking) || 100,
-    fees: row.fees || '',
+    fees: formattedFees,
+    rawFees,
+    feeMin: effectiveRange.feeMin,
+    feeMax: effectiveRange.feeMax,
+    feeCurrency: effectiveRange.feeCurrency || 'INR',
     exams: row.exams_accepted || '',
     highestPackage: row.highest_package || '',
     averagePackage: row.average_package || '',
@@ -36,7 +64,7 @@ export function serializeCollege(row, images = null) {
     highlights: row.highlights || '',
     facilities: Array.isArray(row.facilities) ? row.facilities : [],
     topRecruiters: row.top_recruiters || '',
-    courses: Array.isArray(row.courses) ? row.courses : [],
+    courses: courseList,
     logo: row.logo_url || '',
     img: imgUrl,
     image: imgUrl,

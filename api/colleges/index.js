@@ -2,6 +2,7 @@ import { query, refreshSiteStatsSnapshot } from '../_lib/db.js';
 import { verifyToken, requireRole, recordAuditLog } from '../_lib/auth.js';
 import { serializeCollege } from '../_lib/mappers.js';
 import { downloadAndHostImage } from '../_lib/storage.js';
+import { parseFeeRange, computeCourseFeeRange, formatFeeDisplay, isPlaceholderFeeString } from '../../shared/feeUtils.js';
 
 const STOP_WORDS = new Set([
   'top', 'best', 'in', 'of', 'for', 'the', 'and', 'colleges', 'college',
@@ -84,33 +85,86 @@ function expandStreamTokens(courseParam) {
   return [lower];
 }
 
-async function handleGetFilters(res) {
-  const { rows } = await query(
-    `SELECT DISTINCT COALESCE(NULLIF(country, ''), 'India') AS country,
-            NULLIF(TRIM(state), '') AS state,
-            NULLIF(TRIM(COALESCE(NULLIF(city, ''), location)), '') AS city
-     FROM colleges
-     WHERE is_active = TRUE AND published = TRUE`
-  );
+function isJunkLabel(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || ['unknown', 'null', 'undefined', 'india top', 'n/a', 'na', 'tamil', 'west'].includes(s);
+}
 
-  const countrySet = new Set(['India']);
+const STREAM_DEFINITIONS = [
+  { label: 'Engineering (B.Tech / B.E. / M.Tech)', col: 'cnt_eng' },
+  { label: 'Management (MBA / PGDM / BBA)', col: 'cnt_mba' },
+  { label: 'Medical (MBBS / MD / MS)', col: 'cnt_med' },
+  { label: 'Pharmacy (B.Pharm / D.Pharm)', col: 'cnt_pharm' },
+  { label: 'Computer Applications (BCA / MCA)', col: 'cnt_comp' },
+  { label: 'Law (LLB / BA LLB / LLM)', col: 'cnt_law' },
+  { label: 'Design & Fashion (B.Des / M.Des)', col: 'cnt_design' },
+  { label: 'Science (B.Sc / M.Sc)', col: 'cnt_sci' },
+  { label: 'Commerce & Banking (B.Com / M.Com)', col: 'cnt_com' },
+];
+
+async function handleGetFilters(res) {
+  const [geoRes, facetsRes] = await Promise.all([
+    query(
+      `SELECT DISTINCT COALESCE(NULLIF(TRIM(country), ''), 'India') AS country,
+              NULLIF(TRIM(state), '') AS state,
+              NULLIF(TRIM(COALESCE(NULLIF(TRIM(city), ''), TRIM(location))), '') AS city
+       FROM colleges
+       WHERE is_active = TRUE AND published = TRUE`
+    ),
+    query(`
+      SELECT
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(b\\.?tech|btech|engineering|technology|b\\.e\\.)')::int AS cnt_eng,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(mba|pgdm|management|business)')::int AS cnt_mba,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(medical|mbbs|medicine|hospital)')::int AS cnt_med,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(pharma|pharmacy|b\\.pharm|d\\.pharm)')::int AS cnt_pharm,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(\\bbca\\b|\\bmca\\b|computer|software)')::int AS cnt_comp,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(\\blaw\\b|\\bllb\\b|ll\\.b|juridical|\\bnlu\\b)')::int AS cnt_law,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(design|fashion|b\\.des|nift)')::int AS cnt_design,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(b\\.sc|m\\.sc|science)')::int AS cnt_sci,
+        COUNT(*) FILTER (WHERE LOWER(CONCAT_WS(' ', about, type, exams_accepted, courses::text)) ~ '(b\\.com|m\\.com|commerce|account)')::int AS cnt_com,
+        COUNT(*) FILTER (WHERE LOWER(type) LIKE '%private%' AND LOWER(type) NOT LIKE '%deemed%')::int AS cnt_private,
+        COUNT(*) FILTER (WHERE LOWER(type) LIKE '%government%' OR LOWER(type) LIKE '%public%' OR LOWER(type) LIKE '%national importance%' OR LOWER(type) LIKE '%central university%' OR LOWER(ownership) LIKE '%government%')::int AS cnt_govt,
+        COUNT(*) FILTER (WHERE LOWER(type) LIKE '%deemed%' OR LOWER(ownership) LIKE '%deemed%')::int AS cnt_deemed,
+        COUNT(*) FILTER (WHERE LOWER(type) LIKE '%national importance%')::int AS cnt_ini,
+        COUNT(*) FILTER (WHERE fee_min IS NOT NULL)::int AS cnt_priced,
+        COALESCE(MIN(CASE WHEN fee_min IS NOT NULL THEN CASE WHEN UPPER(fee_currency) = 'USD' THEN fee_min * 85 ELSE fee_min END END), 0)::bigint AS min_fee,
+        COALESCE(MAX(CASE WHEN COALESCE(fee_max, fee_min) IS NOT NULL THEN CASE WHEN UPPER(fee_currency) = 'USD' THEN COALESCE(fee_max, fee_min) * 85 ELSE COALESCE(fee_max, fee_min) END END), 2500000)::bigint AS max_fee,
+        COUNT(*) FILTER (WHERE LOWER(facilities::text) LIKE '%hostel%')::int AS cnt_hostel_yes,
+        COUNT(*) FILTER (WHERE LOWER(facilities::text) NOT LIKE '%hostel%')::int AS cnt_hostel_no,
+        COUNT(*) FILTER (WHERE COALESCE(CASE WHEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric >= 1000 THEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric / 100000.0 ELSE SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric END, 0) >= 5)::int AS cnt_pkg_5,
+        COUNT(*) FILTER (WHERE COALESCE(CASE WHEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric >= 1000 THEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric / 100000.0 ELSE SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric END, 0) >= 10)::int AS cnt_pkg_10,
+        COUNT(*) FILTER (WHERE COALESCE(CASE WHEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric >= 1000 THEN SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric / 100000.0 ELSE SUBSTRING(REPLACE(average_package, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)')::numeric END, 0) >= 15)::int AS cnt_pkg_15,
+        COUNT(*) FILTER (WHERE rating >= 4.5)::int AS cnt_r45,
+        COUNT(*) FILTER (WHERE rating >= 4.0)::int AS cnt_r40,
+        COUNT(*) FILTER (WHERE rating >= 3.5)::int AS cnt_r35,
+        COUNT(*) FILTER (WHERE rating >= 3.0)::int AS cnt_r30
+      FROM colleges
+      WHERE is_active = TRUE AND published = TRUE
+    `),
+  ]);
+
+  const rows = geoRes.rows;
+  const f = facetsRes.rows[0] || {};
+  const countrySet = new Set();
   const stateMap = new Map();
   const citiesByState = {};
 
   for (const r of rows) {
-    if (r.country) countrySet.add(r.country);
-    if (r.state) {
+    if (r.country && !isJunkLabel(r.country)) countrySet.add(r.country);
+    if (r.state && !isJunkLabel(r.state)) {
       const canonicalState = normalizeStateDisplay(r.state);
-      if (!canonicalState || canonicalState.toLowerCase() === 'india top') continue;
+      if (!canonicalState || isJunkLabel(canonicalState)) continue;
       if (!stateMap.has(canonicalState.toLowerCase())) {
         stateMap.set(canonicalState.toLowerCase(), canonicalState);
       }
       const stateLabel = stateMap.get(canonicalState.toLowerCase());
-      if (r.city) {
+      if (r.city && !isJunkLabel(r.city)) {
         const cityLabel = normalizeCityDisplay(r.city);
-        if (!citiesByState[stateLabel]) citiesByState[stateLabel] = new Map();
-        if (!citiesByState[stateLabel].has(cityLabel.toLowerCase())) {
-          citiesByState[stateLabel].set(cityLabel.toLowerCase(), cityLabel);
+        if (cityLabel && !isJunkLabel(cityLabel)) {
+          if (!citiesByState[stateLabel]) citiesByState[stateLabel] = new Map();
+          if (!citiesByState[stateLabel].has(cityLabel.toLowerCase())) {
+            citiesByState[stateLabel].set(cityLabel.toLowerCase(), cityLabel);
+          }
         }
       }
     }
@@ -121,22 +175,47 @@ async function handleGetFilters(res) {
     formattedCities[st] = Array.from(cMap.values()).sort((a, b) => a.localeCompare(b));
   }
 
+  const courses = STREAM_DEFINITIONS.filter((s) => Number(f[s.col]) > 0).map((s) => s.label);
+  const types = [
+    { value: 'Private', label: 'Private', count: Number(f.cnt_private) || 0 },
+    { value: 'Government', label: 'Public / Government', count: Number(f.cnt_govt) || 0 },
+    { value: 'Deemed', label: 'Deemed University', count: Number(f.cnt_deemed) || 0 },
+    { value: 'National Importance', label: 'Institute of National Importance', count: Number(f.cnt_ini) || 0 },
+  ].filter((t) => t.count > 0);
+
+  const placementOptions = [
+    { value: 'above_5', label: 'Above ₹5 LPA', count: Number(f.cnt_pkg_5) || 0 },
+    { value: 'above_10', label: 'Above ₹10 LPA', count: Number(f.cnt_pkg_10) || 0 },
+    { value: 'above_15', label: 'Above ₹15 LPA', count: Number(f.cnt_pkg_15) || 0 },
+  ].filter((o) => o.count > 0);
+
+  const ratingOptions = [
+    { value: '4.5', label: '4.5+ ★ (Top Tier)', count: Number(f.cnt_r45) || 0 },
+    { value: '4', label: '4.0+ ★', count: Number(f.cnt_r40) || 0 },
+    { value: '3.5', label: '3.5+ ★', count: Number(f.cnt_r35) || 0 },
+    { value: '3', label: '3.0+ ★', count: Number(f.cnt_r30) || 0 },
+  ].filter((o) => o.count > 0);
+
+  const hostelOptions = [
+    { value: 'yes', label: 'Yes (On-Campus Hostel)', count: Number(f.cnt_hostel_yes) || 0 },
+    { value: 'no', label: 'Not Listed / Day Campus', count: Number(f.cnt_hostel_no) || 0 },
+  ].filter((o) => o.count > 0);
+
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
     countries: Array.from(countrySet).sort(),
     states: Array.from(stateMap.values()).sort((a, b) => a.localeCompare(b)),
     citiesByState: formattedCities,
-    courses: [
-      'Engineering (B.Tech / B.E. / M.Tech)',
-      'Management (MBA / PGDM / BBA)',
-      'Medical (MBBS / MD / MS)',
-      'Pharmacy (B.Pharm / D.Pharm)',
-      'Computer Applications (BCA / MCA)',
-      'Law (LLB / BA LLB / LLM)',
-      'Design & Fashion (B.Des / M.Des)',
-      'Science (B.Sc / M.Sc)',
-      'Commerce & Banking (B.Com / M.Com)',
-    ],
+    courses,
+    types,
+    placementOptions,
+    ratingOptions,
+    hostelOptions,
+    feeBounds: {
+      min: Number(f.min_fee) || 0,
+      max: Math.max(Number(f.max_fee) || 2500000, 100000),
+      pricedCount: Number(f.cnt_priced) || 0,
+    },
   });
 }
 
@@ -171,7 +250,7 @@ async function handleGetCoursesCatalog(res) {
           title,
           category,
           duration: c.duration || 'Full Time',
-          avgFee: c.fees || c.fee || row.fees || 'Contact for details',
+          avgFee: formatFeeDisplay({ fees: c.fees || c.fee || row.fees || '' }),
           collegesCount: 1,
         });
       } else {
@@ -285,6 +364,8 @@ export default async function handler(req, res) {
         type,
         course,
         feeRange,
+        minFee,
+        maxFee,
         rating,
         placement,
         hostel,
@@ -359,15 +440,38 @@ export default async function handler(req, res) {
       }
 
       if (state && state.toLowerCase() !== 'all') {
-        params.push(`%${state.trim()}%`);
+        const cleanState = state.trim();
+        params.push(cleanState);
         const idx = p++;
-        conditions.push(`(LOWER(state) LIKE LOWER($${idx}) OR LOWER(location) LIKE LOWER($${idx}))`);
+        conditions.push(`LOWER(TRIM(state)) = LOWER($${idx})`);
       }
 
       if (city && city.toLowerCase() !== 'all') {
-        params.push(`%${city.trim()}%`);
-        const idx = p++;
-        conditions.push(`(LOWER(city) LIKE LOWER($${idx}) OR LOWER(location) LIKE LOWER($${idx}) OR LOWER(name) LIKE LOWER($${idx}))`);
+        const cleanCity = city.trim();
+        const cityLower = cleanCity.toLowerCase();
+        const cityAliases =
+          cityLower === 'bangalore' || cityLower === 'bengaluru'
+            ? ['Bangalore', 'Bengaluru']
+            : cityLower === 'gurgaon' || cityLower === 'gurugram'
+            ? ['Gurgaon', 'Gurugram']
+            : cityLower === 'viluppuram' || cityLower === 'villupuram'
+            ? ['Viluppuram', 'Villupuram']
+            : [cleanCity];
+
+        const cityOrs = [];
+        for (const alias of cityAliases) {
+          params.push(alias);
+          const eqIdx = p++;
+          params.push(`${alias},%`);
+          const startIdx = p++;
+          params.push(`%, ${alias}`);
+          const endIdx = p++;
+          cityOrs.push(`LOWER(TRIM(city)) = LOWER($${eqIdx})`);
+          cityOrs.push(`LOWER(TRIM(location)) = LOWER($${eqIdx})`);
+          cityOrs.push(`LOWER(TRIM(location)) LIKE LOWER($${startIdx})`);
+          cityOrs.push(`LOWER(TRIM(location)) LIKE LOWER($${endIdx})`);
+        }
+        conditions.push(`(${cityOrs.join(' OR ')})`);
       }
 
       if (type && type.toLowerCase() !== 'all') {
@@ -419,43 +523,56 @@ export default async function handler(req, res) {
       }
 
       const safeFeeNumExpr = `NULLIF(SUBSTRING(REPLACE(fees, ',', '') FROM '([0-9]+(?:\\.[0-9]+)?)'), '')::numeric`;
+      const legacyFeeExpr = `
+        CASE
+          WHEN ${safeFeeNumExpr} IS NULL THEN NULL
+          WHEN LOWER(fees) LIKE '%lakh%' OR ${safeFeeNumExpr} < 100
+            THEN ${safeFeeNumExpr} * 100000
+          ELSE ${safeFeeNumExpr}
+        END
+      `;
+      const feeMinInrExpr = `
+        CASE
+          WHEN fee_min IS NOT NULL THEN CASE WHEN UPPER(fee_currency) = 'USD' THEN fee_min * 85 ELSE fee_min END
+          ELSE ${legacyFeeExpr}
+        END
+      `;
+      const feeMaxInrExpr = `
+        CASE
+          WHEN COALESCE(fee_max, fee_min) IS NOT NULL THEN CASE WHEN UPPER(fee_currency) = 'USD' THEN COALESCE(fee_max, fee_min) * 85 ELSE COALESCE(fee_max, fee_min) END
+          ELSE ${legacyFeeExpr}
+        END
+      `;
 
-      if (feeRange) {
-        // Annualized rupees numeric extraction SQL expression (safe against multi-number strings)
-        const feeValSql = `
-          CASE
-            WHEN ${safeFeeNumExpr} IS NULL THEN NULL
-            WHEN LOWER(fees) LIKE '%lakh%' OR ${safeFeeNumExpr} < 100
-              THEN ${safeFeeNumExpr} * 100000
-            ELSE ${safeFeeNumExpr}
-          END
-        `;
-        if (feeRange === 'under_1') conditions.push(`(${feeValSql}) < 100000`);
-        if (feeRange === '1_3') conditions.push(`(${feeValSql}) BETWEEN 100000 AND 300000`);
-        if (feeRange === '3_5') conditions.push(`(${feeValSql}) > 300000 AND (${feeValSql}) <= 500000`);
-        if (feeRange === 'above_5') conditions.push(`(${feeValSql}) > 500000`);
+      const parsedMinFee = minFee !== undefined && minFee !== '' ? Number(minFee) : NaN;
+      const parsedMaxFee = maxFee !== undefined && maxFee !== '' ? Number(maxFee) : NaN;
+
+      if ((!Number.isNaN(parsedMinFee) && parsedMinFee > 0) || (!Number.isNaN(parsedMaxFee) && parsedMaxFee > 0)) {
+        conditions.push(`(${feeMinInrExpr}) IS NOT NULL`);
+        if (!Number.isNaN(parsedMinFee) && parsedMinFee > 0) {
+          params.push(parsedMinFee);
+          conditions.push(`(${feeMaxInrExpr}) >= $${p++}`);
+        }
+        if (!Number.isNaN(parsedMaxFee) && parsedMaxFee > 0) {
+          params.push(parsedMaxFee);
+          conditions.push(`(${feeMinInrExpr}) <= $${p++}`);
+        }
+      } else if (feeRange) {
+        conditions.push(`(${feeMinInrExpr}) IS NOT NULL`);
+        if (feeRange === 'under_1') conditions.push(`(${feeMinInrExpr}) < 100000`);
+        if (feeRange === '1_3') conditions.push(`(${feeMaxInrExpr}) >= 100000 AND (${feeMinInrExpr}) <= 300000`);
+        if (feeRange === '3_5') conditions.push(`(${feeMaxInrExpr}) > 300000 AND (${feeMinInrExpr}) <= 500000`);
+        if (feeRange === 'above_5') conditions.push(`(${feeMaxInrExpr}) > 500000`);
       }
 
       const whereSql = conditions.join(' AND ');
 
-      const feeSortExpr = `
-        COALESCE(
-          CASE
-            WHEN ${safeFeeNumExpr} IS NULL THEN NULL
-            WHEN LOWER(fees) LIKE '%lakh%' OR ${safeFeeNumExpr} < 100
-              THEN ${safeFeeNumExpr} * 100000
-            ELSE ${safeFeeNumExpr}
-          END,
-          99999999
-        )
-      `;
-
-      let orderSql = 'rating DESC, ranking ASC';
+      let orderSql = '(fee_min IS NULL) ASC, rating DESC, ranking ASC';
       if (sortBy === 'ranking') orderSql = 'ranking ASC, rating DESC';
       else if (sortBy === 'name') orderSql = 'name ASC';
       else if (sortBy === 'reviews') orderSql = 'reviews_count DESC';
-      else if (sortBy === 'fees_low') orderSql = `${feeSortExpr} ASC`;
-      else if (sortBy === 'fees_high') orderSql = `${feeSortExpr} DESC`;
+      else if (sortBy === 'fees_low') orderSql = `${feeMinInrExpr} ASC NULLS LAST, rating DESC`;
+      else if (sortBy === 'fees_high') orderSql = `${feeMaxInrExpr} DESC NULLS LAST, rating DESC`;
 
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
       const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 12));
@@ -504,6 +621,24 @@ export default async function handler(req, res) {
 
       const city = String(body.city || body.location || '').trim();
       const externalKey = `manual-${Date.now()}-${String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`;
+      const courseList = Array.isArray(body.courses) ? body.courses : [];
+      const candidateCurrency = String(body.feeCurrency || 'INR').trim().toUpperCase() || 'INR';
+      const hasExplicitMin = body.feeMin !== undefined && body.feeMin !== '' && Number(body.feeMin) > 0;
+      const hasExplicitMax = body.feeMax !== undefined && body.feeMax !== '' && Number(body.feeMax) > 0;
+      const rawFeesStr = String(body.fees || '').trim();
+      let feeParsed = (hasExplicitMin || hasExplicitMax)
+        ? parseFeeRange({
+            feeMin: hasExplicitMin ? Number(body.feeMin) : Number(body.feeMax),
+            feeMax: hasExplicitMax ? Number(body.feeMax) : Number(body.feeMin),
+            feeCurrency: candidateCurrency,
+          })
+        : parseFeeRange(rawFeesStr, candidateCurrency);
+      if (feeParsed.feeMin == null && courseList.length > 0 && body.clearFees !== true) {
+        feeParsed = computeCourseFeeRange(courseList, candidateCurrency);
+      }
+      const cleanFeesStr = feeParsed.feeMin != null
+        ? formatFeeDisplay(feeParsed, '')
+        : (isPlaceholderFeeString(rawFeesStr) ? '' : rawFeesStr);
 
       const { rows } = await query(
         `INSERT INTO colleges (
@@ -511,9 +646,10 @@ export default async function handler(req, res) {
           phone, email, website, rating, ranking, type, ownership, about, fees,
           exams_accepted, highest_package, average_package, placements, highlights,
           top_recruiters, facilities, courses, logo_url, image_url, source_image_url,
-          established, published, featured, verified, sync_source
+          established, published, featured, verified, sync_source,
+          fee_min, fee_max, fee_currency
         ) VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25::jsonb,$26,$27,$28,$29,$30,$31,TRUE,'manual'
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25::jsonb,$26,$27,$28,$29,$30,$31,TRUE,'manual',$32,$33,$34
         ) RETURNING *`,
         [
           externalKey,
@@ -532,7 +668,7 @@ export default async function handler(req, res) {
           String(body.type || 'Private').trim(),
           String(body.ownership || '').trim(),
           String(body.about || '').trim(),
-          String(body.fees || '').trim(),
+          cleanFeesStr,
           String(body.exams || '').trim(),
           String(body.highestPackage || '').trim(),
           String(body.averagePackage || '').trim(),
@@ -540,13 +676,16 @@ export default async function handler(req, res) {
           String(body.highlights || '').trim(),
           String(body.topRecruiters || '').trim(),
           JSON.stringify(Array.isArray(body.facilities) ? body.facilities : []),
-          JSON.stringify(Array.isArray(body.courses) ? body.courses : []),
+          JSON.stringify(courseList),
           String(body.logo || '').trim(),
           finalImg,
           sourceImg,
           String(body.established || '').trim(),
           body.published !== false,
           body.featured === true,
+          feeParsed.feeMin,
+          feeParsed.feeMax,
+          feeParsed.feeCurrency || 'INR',
         ]
       );
 

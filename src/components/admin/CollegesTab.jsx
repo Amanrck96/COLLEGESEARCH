@@ -4,6 +4,7 @@ import { FaPlus, FaEdit, FaTrash, FaSearch, FaSyncAlt, FaImage, FaExternalLinkAl
 import { Link } from 'react-router-dom';
 import { CollegeContext } from '../../contexts/CollegeContext';
 import { uploadImageFile } from '../../utils/uploadHelper';
+import { formatFeeDisplay } from '../../../shared/feeUtils';
 
 const EMPTY_COURSE_ROW = {
   title: '',
@@ -28,6 +29,9 @@ const EMPTY_FORM = {
   ranking: 100,
   rating: 4.5,
   fees: '',
+  feeMin: '',
+  feeMax: '',
+  feeCurrency: 'INR',
   highestPackage: '',
   averagePackage: '',
   placements: '',
@@ -88,7 +92,7 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
           .map((cr) => ({
             title: cr.title || cr.name || '',
             duration: cr.duration || 'Full Time',
-            fees: cr.fees || cr.fee || c.fees || '',
+            fees: cr.fees || cr.fee || '',
             eligibility: cr.eligibility || 'As per norms',
           }))
           .filter((cr) => cr.title)
@@ -108,7 +112,10 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
       ownership: c.ownership || '',
       ranking: c.ranking || 100,
       rating: c.rating || 4.5,
-      fees: c.fees || '',
+      fees: c.rawFees ?? (c.fees === 'Fee not available' ? '' : c.fees || ''),
+      feeMin: c.feeMin != null ? String(c.feeMin) : '',
+      feeMax: c.feeMax != null ? String(c.feeMax) : '',
+      feeCurrency: c.feeCurrency || 'INR',
       highestPackage: c.highestPackage || '',
       averagePackage: c.averagePackage || '',
       placements: c.placements || '',
@@ -185,17 +192,23 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
         .map((cr) => ({
           title: String(cr.title || '').trim(),
           duration: String(cr.duration || 'Full Time').trim(),
-          fees: String(cr.fees || form.fees || 'Contact Institute').trim(),
+          fees: String(cr.fees || '').trim(),
           eligibility: String(cr.eligibility || 'As per norms').trim(),
         }))
         .filter((cr) => cr.title);
 
       const { coursesList: _unused, ...restForm } = form;
+      const hasNumericRange = form.feeMin !== '' || form.feeMax !== '';
+      const clearFees = !form.fees?.trim() && !hasNumericRange && courses.every((cr) => !cr.fees);
       const payload = {
         ...restForm,
         location: form.location || form.city,
         ranking: Number(form.ranking) || 100,
         rating: Number(form.rating) || 4.5,
+        feeMin: form.feeMin !== '' ? Number(form.feeMin) : '',
+        feeMax: form.feeMax !== '' ? Number(form.feeMax) : '',
+        feeCurrency: form.feeCurrency || 'INR',
+        clearFees,
         courses,
       };
 
@@ -388,9 +401,52 @@ const CollegesTab = ({ canEdit, canDelete, showToast, onMutated }) => {
                 <Form.Label className="small fw-semibold">Rating (0-5)</Form.Label>
                 <Form.Control type="number" step="0.1" max="5" min="0" value={form.rating} onChange={(e) => setForm((p) => ({ ...p, rating: e.target.value }))} />
               </Col>
-              <Col md={4}>
-                <Form.Label className="small fw-semibold">Summary Fee Range</Form.Label>
-                <Form.Control placeholder="₹2.5 Lakhs/Year" value={form.fees} onChange={(e) => setForm((p) => ({ ...p, fees: e.target.value }))} />
+              <Col md={3}>
+                <Form.Label className="small fw-semibold">Fee Currency</Form.Label>
+                <Form.Select value={form.feeCurrency} onChange={(e) => setForm((p) => ({ ...p, feeCurrency: e.target.value }))}>
+                  <option value="INR">INR (₹ / Year)</option>
+                  <option value="USD">USD ($ / Year)</option>
+                </Form.Select>
+              </Col>
+              <Col md={3}>
+                <Form.Label className="small fw-semibold">Min Annual Fee ({form.feeCurrency || 'INR'})</Form.Label>
+                <Form.Control
+                  type="number"
+                  min="0"
+                  placeholder="e.g. 120000"
+                  value={form.feeMin}
+                  onChange={(e) => setForm((p) => ({ ...p, feeMin: e.target.value }))}
+                />
+              </Col>
+              <Col md={3}>
+                <Form.Label className="small fw-semibold">Max Annual Fee ({form.feeCurrency || 'INR'})</Form.Label>
+                <Form.Control
+                  type="number"
+                  min="0"
+                  placeholder="e.g. 350000"
+                  value={form.feeMax}
+                  onChange={(e) => setForm((p) => ({ ...p, feeMax: e.target.value }))}
+                />
+              </Col>
+              <Col md={3}>
+                <Form.Label className="small fw-semibold">Fee Display / Text Fallback</Form.Label>
+                <Form.Control
+                  placeholder="e.g. ₹1.2L/year"
+                  value={form.fees}
+                  onChange={(e) => setForm((p) => ({ ...p, fees: e.target.value }))}
+                />
+                <div className="text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                  Public badge preview:{' '}
+                  <strong className="text-dark">
+                    {formatFeeDisplay({
+                      feeMin: form.feeMin !== '' ? Number(form.feeMin) : null,
+                      feeMax: form.feeMax !== '' ? Number(form.feeMax) : null,
+                      feeCurrency: form.feeCurrency || 'INR',
+                      fees: form.fees,
+                      courses: form.coursesList,
+                    })}
+                  </strong>
+                </div>
               </Col>
               <Col md={4}>
                 <Form.Label className="small fw-semibold">Highest Package</Form.Label>

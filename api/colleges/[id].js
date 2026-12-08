@@ -2,6 +2,7 @@ import { query, refreshSiteStatsSnapshot } from '../_lib/db.js';
 import { verifyToken, requireRole, recordAuditLog } from '../_lib/auth.js';
 import { serializeCollege } from '../_lib/mappers.js';
 import { downloadAndHostImage } from '../_lib/storage.js';
+import { parseFeeRange, computeCourseFeeRange, formatFeeDisplay, isPlaceholderFeeString } from '../../shared/feeUtils.js';
 
 export default async function handler(req, res) {
   try {
@@ -56,6 +57,67 @@ export default async function handler(req, res) {
         }
       }
 
+      const feeTouched =
+        body.fees !== undefined ||
+        body.feeMin !== undefined ||
+        body.feeMax !== undefined ||
+        body.feeCurrency !== undefined ||
+        body.clearFees === true;
+      const incomingCourses = Array.isArray(body.courses) ? body.courses : existing.courses;
+      let nextFees = existing.fees;
+      let nextFeeMin = existing.fee_min != null ? Number(existing.fee_min) : null;
+      let nextFeeMax = existing.fee_max != null ? Number(existing.fee_max) : null;
+      let nextFeeCurrency = existing.fee_currency || 'INR';
+
+      if (feeTouched) {
+        const candidateCurrency = String(body.feeCurrency ?? existing.fee_currency ?? 'INR').trim().toUpperCase() || 'INR';
+        const hasExplicitMin = body.feeMin !== undefined && body.feeMin !== '' && body.feeMin !== null && Number(body.feeMin) > 0;
+        const hasExplicitMax = body.feeMax !== undefined && body.feeMax !== '' && body.feeMax !== null && Number(body.feeMax) > 0;
+        const rawFeeStr = body.fees !== undefined ? String(body.fees || '').trim() : existing.fees;
+
+        if (body.clearFees === true) {
+          nextFeeMin = null;
+          nextFeeMax = null;
+          nextFeeCurrency = candidateCurrency;
+          nextFees = '';
+        } else if (hasExplicitMin || hasExplicitMax) {
+          const parsed = parseFeeRange({
+            feeMin: hasExplicitMin ? Number(body.feeMin) : Number(body.feeMax),
+            feeMax: hasExplicitMax ? Number(body.feeMax) : Number(body.feeMin),
+            feeCurrency: candidateCurrency,
+          });
+          nextFeeMin = parsed.feeMin;
+          nextFeeMax = parsed.feeMax;
+          nextFeeCurrency = parsed.feeCurrency;
+          nextFees = formatFeeDisplay(parsed, '');
+        } else if (rawFeeStr && !isPlaceholderFeeString(rawFeeStr)) {
+          const parsed = parseFeeRange(rawFeeStr, candidateCurrency);
+          nextFeeMin = parsed.feeMin;
+          nextFeeMax = parsed.feeMax;
+          nextFeeCurrency = parsed.feeCurrency;
+          nextFees = parsed.feeMin != null ? formatFeeDisplay(parsed, '') : rawFeeStr;
+        } else if (Array.isArray(body.courses) && body.courses.length > 0 && body.fees === undefined) {
+          const cRange = computeCourseFeeRange(body.courses, candidateCurrency);
+          nextFeeMin = cRange.feeMin;
+          nextFeeMax = cRange.feeMax;
+          nextFeeCurrency = cRange.feeCurrency;
+          nextFees = nextFeeMin != null ? formatFeeDisplay(cRange, '') : '';
+        } else {
+          nextFeeMin = null;
+          nextFeeMax = null;
+          nextFeeCurrency = candidateCurrency;
+          nextFees = '';
+        }
+      } else if (Array.isArray(body.courses) && nextFeeMin == null) {
+        const cRange = computeCourseFeeRange(incomingCourses, nextFeeCurrency);
+        if (cRange.feeMin != null) {
+          nextFeeMin = cRange.feeMin;
+          nextFeeMax = cRange.feeMax;
+          nextFeeCurrency = cRange.feeCurrency;
+          nextFees = formatFeeDisplay(cRange, '');
+        }
+      }
+
       const { rows } = await query(
         `UPDATE colleges SET
           name = COALESCE($1, name),
@@ -73,7 +135,7 @@ export default async function handler(req, res) {
           type = COALESCE($13, type),
           ownership = COALESCE($14, ownership),
           about = COALESCE($15, about),
-          fees = COALESCE($16, fees),
+          fees = $16,
           exams_accepted = COALESCE($17, exams_accepted),
           highest_package = COALESCE($18, highest_package),
           average_package = COALESCE($19, average_package),
@@ -88,8 +150,11 @@ export default async function handler(req, res) {
           established = COALESCE($28, established),
           published = COALESCE($29, published),
           featured = COALESCE($30, featured),
+          fee_min = $31,
+          fee_max = $32,
+          fee_currency = $33,
           updated_at = NOW()
-        WHERE id = $31
+        WHERE id = $34
         RETURNING *`,
         [
           body.name ?? null,
@@ -107,7 +172,7 @@ export default async function handler(req, res) {
           body.type ?? null,
           body.ownership ?? null,
           body.about ?? null,
-          body.fees ?? null,
+          nextFees,
           body.exams ?? null,
           body.highestPackage ?? null,
           body.averagePackage ?? null,
@@ -122,6 +187,9 @@ export default async function handler(req, res) {
           body.established ?? null,
           typeof body.published === 'boolean' ? body.published : null,
           typeof body.featured === 'boolean' ? body.featured : null,
+          nextFeeMin,
+          nextFeeMax,
+          nextFeeCurrency,
           id,
         ]
       );

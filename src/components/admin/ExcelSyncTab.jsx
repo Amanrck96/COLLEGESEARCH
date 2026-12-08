@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Form, Button, Table, Badge, Row, Col, Spinner, Alert, Modal } from 'react-bootstrap';
 import { FaFileExcel, FaSyncAlt, FaDownload, FaUpload, FaCheckCircle, FaExclamationTriangle, FaLink } from 'react-icons/fa';
 import * as XLSX from 'xlsx';
+import { analyzeExcelFeeDuplicates, formatFeeDisplay, parseFeeRange } from '../../../shared/feeUtils';
 
 const DB_COLUMNS = [
   { key: 'college_id', label: 'Unique Key / college_id' },
@@ -11,7 +12,10 @@ const DB_COLUMNS = [
   { key: 'state', label: 'State' },
   { key: 'country', label: 'Country' },
   { key: 'type', label: 'Type (Private/Govt)' },
-  { key: 'fees', label: 'Fees' },
+  { key: 'fees', label: 'Fees (Display or Range)' },
+  { key: 'fee_min', label: 'Fee Min (Numeric/Year)' },
+  { key: 'fee_max', label: 'Fee Max (Numeric/Year)' },
+  { key: 'fee_currency', label: 'Fee Currency (INR/USD)' },
   { key: 'rating', label: 'Rating' },
   { key: 'ranking', label: 'Ranking' },
   { key: 'highest_package', label: 'Highest Package' },
@@ -228,6 +232,9 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
         country: 'India',
         type: 'Private University',
         fees: '₹3.8 Lakhs/Year',
+        fee_min: 380000,
+        fee_max: 380000,
+        fee_currency: 'INR',
         rating: 4.8,
         ranking: 16,
         highest_package: '₹25 LPA',
@@ -250,12 +257,22 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
     XLSX.writeFile(wb, 'CollegeCompass_Sync_Template.xlsx');
   };
 
+  const mappedRowsForValidation = excelRows.map((r) => ({
+    fees: mapping.fees ? r[mapping.fees] : (r.fees ?? r.Fees ?? r.fee ?? r['Annual Fees'] ?? ''),
+    feeMin: mapping.fee_min ? r[mapping.fee_min] : (r.fee_min ?? r.feeMin ?? r['Fee Min'] ?? ''),
+    feeMax: mapping.fee_max ? r[mapping.fee_max] : (r.fee_max ?? r.feeMax ?? r['Fee Max'] ?? ''),
+    feeCurrency: mapping.fee_currency ? r[mapping.fee_currency] : (r.fee_currency ?? r.feeCurrency ?? r.currency ?? 'INR'),
+  }));
+  const feeAudit = analyzeExcelFeeDuplicates(mappedRowsForValidation);
+
   const previewRows = excelRows.slice(0, 8).map((r, idx) => {
     const nameVal = mapping.name ? r[mapping.name] : (r.name || r.Name || '');
     const cityVal = mapping.city ? r[mapping.city] : (r.city || r.City || r.location || '');
     const imgVal = mapping.image_url ? r[mapping.image_url] : (r.image_url || r.img || '');
     const idVal = mapping.college_id ? r[mapping.college_id] : (r.college_id || '');
-    return { rowNum: idx + 2, idVal, nameVal, cityVal, imgVal, valid: Boolean(String(nameVal).trim()) };
+    const mFee = mappedRowsForValidation[idx] || {};
+    const feeVal = formatFeeDisplay(parseFeeRange(mFee));
+    return { rowNum: idx + 2, idVal, nameVal, cityVal, feeVal, imgVal, valid: Boolean(String(nameVal).trim()) };
   });
 
   return (
@@ -357,6 +374,14 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
             </Row>
 
             <h6 className="fw-bold text-dark mb-2">2. Validation Preview (First {previewRows.length} rows)</h6>
+            {feeAudit.hasWarning && (
+              <Alert variant="warning" className="mb-3" data-testid="excel-duplicate-fee-warning">
+                <FaExclamationTriangle className="me-2" />
+                <strong>Duplicate Fee Warning ({feeAudit.percentage}%):</strong>{' '}
+                <strong>{feeAudit.matchCount}</strong> of <strong>{feeAudit.totalRows}</strong> rows share the identical fee value{' '}
+                <code>{feeAudit.topFeeLabel}</code> (&gt;50%). Make sure each college has its own actual fee before importing.
+              </Alert>
+            )}
             <div className="table-responsive mb-3">
               <Table bordered size="sm" className="small mb-0">
                 <thead className="table-light">
@@ -365,6 +390,7 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
                     <th>Match Key</th>
                     <th>Name</th>
                     <th>City</th>
+                    <th>Parsed Fee</th>
                     <th>Image URL</th>
                     <th>Validation</th>
                   </tr>
@@ -376,6 +402,7 @@ const ExcelSyncTab = ({ buildFetchOpts, canSync, showToast, onMutated }) => {
                       <td>{p.idVal || `${p.nameVal}+${p.cityVal}`}</td>
                       <td className="fw-semibold">{p.nameVal || '(empty)'}</td>
                       <td>{p.cityVal || '—'}</td>
+                      <td>{p.feeVal}</td>
                       <td style={{ maxWidth: '220px' }} className="text-truncate">{p.imgVal || '—'}</td>
                       <td>
                         <Badge bg={p.valid ? 'success' : 'danger'}>{p.valid ? 'Valid' : 'Missing Name'}</Badge>

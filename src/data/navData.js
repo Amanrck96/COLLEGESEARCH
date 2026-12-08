@@ -102,12 +102,12 @@ export const navData = {
         ]
       }
     ],
-    'CAT Percentile Predictor': [
+    'CAT & IIM Prep': [
       {
         colClass: 'col-md-12',
         links: [
-          { title: 'Predict CAT Percentile', url: '/tools/cat-predictor' },
-          { title: 'IIM Call Predictor', url: '/tools/iim-call-predictor' },
+          { title: 'CAT Exam Guide & Syllabus', url: '/exams?q=CAT' },
+          { title: 'Explore All IIM Campuses', url: '/colleges?q=IIM' },
         ]
       }
     ]
