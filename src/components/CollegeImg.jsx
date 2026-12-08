@@ -12,11 +12,12 @@ const CollegeImgInner = ({ college, index = 0, className, style, alt, ...props }
   };
 
   const isGeneric = currentSrc && (currentSrc.includes('campus_architecture_') || retryStage === 2);
+  const { height: requestedHeight, ...restImgStyle } = style || {};
 
   return (
     <div
-      className="position-relative overflow-hidden w-100 h-100 d-flex align-items-center justify-content-center bg-light"
-      style={{ minHeight: '150px' }}
+      className={`position-relative overflow-hidden w-100 d-flex align-items-center justify-content-center bg-light ${requestedHeight ? '' : 'h-100'}`}
+      style={requestedHeight ? { height: requestedHeight, minHeight: requestedHeight, maxHeight: requestedHeight, width: '100%', flexShrink: 0 } : { width: '100%', height: '100%' }}
     >
       <img
         src={currentSrc || getCampusFallback(college?.name || String(college?.id || ''), index)}
@@ -24,10 +25,12 @@ const CollegeImgInner = ({ college, index = 0, className, style, alt, ...props }
         referrerPolicy="no-referrer"
         loading="lazy"
         style={{
-          ...style,
+          ...restImgStyle,
           objectFit: 'cover',
+          objectPosition: 'center',
           width: '100%',
           height: '100%',
+          display: 'block',
           transition: 'all 0.3s ease',
         }}
         alt={alt || (isGeneric ? `${college?.name || 'College'} (Representative Campus View)` : (college?.name || 'College Campus Building'))}

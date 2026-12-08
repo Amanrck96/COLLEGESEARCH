@@ -113,7 +113,7 @@ const Home = () => {
             ) : featuredColleges.length > 0 ? (
               featuredColleges.map((college, idx) => (
                 <Col md={6} lg={3} key={college.id}>
-                  <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.2 }}>
+                  <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.2 }} className="h-100">
                     <Card className="custom-card h-100 border-0">
                       <CollegeImg college={college} index={idx} className="card-img-top-custom" style={{ height: '200px' }} />
                       <Card.Body className="d-flex flex-column">

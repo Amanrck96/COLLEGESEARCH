@@ -790,7 +790,7 @@ const Colleges = () => {
                       <Col md={6} key={college.id}>
                         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="h-100">
                           <Card className="custom-card h-100 border-0">
-                            <div className="position-relative">
+                            <div className="position-relative w-100 overflow-hidden" style={{ height: '215px', minHeight: '215px', maxHeight: '215px' }}>
                               <CollegeImg college={college} index={idx} className="card-img-top-custom" style={{ height: '215px' }} />
                               <Badge bg="warning" text="dark" className="position-absolute shadow" style={{ top: '14px', right: '14px', fontSize: '13px', zIndex: 2 }}>
                                 <FaStar className="me-1 mb-1" />{college.rating}
